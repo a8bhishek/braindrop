@@ -1,6 +1,10 @@
+"use client";
+import { loginAction } from "@/app/actions/auth";
 import Link from "next/link";
+import { useActionState } from "react";
 
 export default function Login() {
+  const [state, formAction, isPending] = useActionState(loginAction, null);
   return (
     <div className="min-h-screen flex flex-col justify-center items-center">
       <div className="w-full max-w-sm border border-neutral-800 p-4 rounded-2xl  bg-neutral-900">
@@ -21,7 +25,13 @@ export default function Login() {
           </p>
         </div>
 
-        <form className="grid gap-4">
+        {state?.error && (
+          <div className="mb-4 p-2 text-sm text-red-400 bg-red-950/50 border border-red-800 rounded-xl">
+            {state.error}
+          </div>
+        )}
+
+        <form action={formAction} className="grid gap-4">
           <div className="grid gap-2">
             <label
               htmlFor="email"
@@ -31,6 +41,7 @@ export default function Login() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
               placeholder="m@example.com"
               required
@@ -54,6 +65,7 @@ export default function Login() {
             </div>
             <input
               id="password"
+              name="password"
               type="password"
               required
               className="border p-2 rounded-xl"
@@ -63,9 +75,10 @@ export default function Login() {
           <div className="grid gap-2 pt-2">
             <button
               type="submit"
+              disabled={isPending}
               className="bg-neutral-200 text-black hover:bg-neutral-300 w-full p-2 rounded-xl"
             >
-              Login
+              {isPending ? "Logging in..." : "Login"}
             </button>
           </div>
         </form>

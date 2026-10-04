@@ -1,6 +1,12 @@
+"use client";
+
+import { useActionState } from "react";
+import { signupAction } from "@/app/actions/auth";
 import Link from "next/link";
 
 export default function Signup() {
+  const [state, formAction, isPending] = useActionState(signupAction, null);
+
   return (
     <div className="min-h-screen flex flex-col justify-center items-center">
       <div className="w-full max-w-sm border border-neutral-800 p-4 rounded-2xl  bg-neutral-900">
@@ -13,7 +19,13 @@ export default function Signup() {
           </p>
         </div>
 
-        <form className="grid gap-4">
+        {state?.error && (
+          <div className="mb-4 p-2 text-sm text-red-400 bg-red-950/50 border border-red-800 rounded-xl">
+            {state.error}
+          </div>
+        )}
+
+        <form action={formAction} className="grid gap-4">
           <div className="grid gap-2">
             <label
               htmlFor="email"
@@ -23,6 +35,7 @@ export default function Signup() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
               placeholder="m@example.com"
               required
@@ -38,6 +51,7 @@ export default function Signup() {
             </label>
             <input
               id="password"
+              name="password"
               type="password"
               required
               className="border p-2 rounded-xl"
@@ -62,9 +76,10 @@ export default function Signup() {
           <div className="grid gap-2 pt-2">
             <button
               type="submit"
+              disabled={isPending}
               className="bg-neutral-200 text-black hover:bg-neutral-300 w-full p-2 rounded-xl"
             >
-              Signup
+              {isPending ? "Creating account..." : "Signup"}
             </button>
             <div className="flex justify-center gap-2 pt-2">
               <p className="text-neutral-200"> Already have an account? </p>

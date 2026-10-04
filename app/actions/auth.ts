@@ -1,0 +1,106 @@
+"use server";
+
+import {
+  createSession,
+  deleteSession,
+  hashPassword,
+  setSessionCookie,
+  verifyPassword,
+} from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { authSchema } from "@/lib/validations/auth";
+import { redirect } from "next/navigation";
+
+export type AuthState = {
+  error?: string;
+} | null;
+
+export async function signupAction(
+  prevState: AuthState,
+  formData: FormData,
+): Promise<AuthState> {
+  const validation = authSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+
+  if (!validation.success) {
+    return {
+      error: validation.error.issues[0]?.message || "Invalid input",
+    };
+  }
+
+  const { email, password } = validation.data;
+
+  try {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      return { error: "An account with this email already exists." };
+    }
+
+    const hashedPassword = await hashPassword(password);
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+      },
+    });
+
+    const session = await createSession(user.id);
+    await setSessionCookie(session.token, session.expiresAt);
+  } catch (err) {
+    console.error("Signup error:", err);
+    return { error: "Something went wrong. Please try again." };
+  }
+
+  redirect("/dashboard");
+}
+
+export async function loginAction(
+  prevState: AuthState,
+  formData: FormData,
+): Promise<AuthState> {
+  const validation = authSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+
+  if (!validation.success) {
+    return {
+      error: validation.error.issues[0]?.message || "Invalid input",
+    };
+  }
+
+  const { email, password } = validation.data;
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user || !user.password) {
+      return { error: "Invalid email or password" };
+    }
+
+    const isValid = await verifyPassword(user.password, password);
+    if (!isValid) {
+      return { error: "Invalid email or password." };
+    }
+
+    const session = await createSession(user.id);
+    await setSessionCookie(session.token, session.expiresAt);
+  } catch (err) {
+    console.error(err);
+    return { error: "Something went wrong. Please try again." };
+  }
+  redirect("/dashboard");
+}
+
+export async function logoutAction() {
+  await deleteSession();
+  redirect("/login");
+}

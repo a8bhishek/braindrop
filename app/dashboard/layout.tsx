@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { logoutAction } from "../actions/auth";
 
 export default function Sidebar({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(true);
@@ -32,7 +33,7 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
                 Settings
               </div>
               <div className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400">
-                Log out
+                <button onClick={() => logoutAction()}>Log out</button>
               </div>
             </div>
           )}
