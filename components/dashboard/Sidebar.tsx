@@ -1,0 +1,24 @@
+"use client";
+
+import { useState } from "react";
+import AccountMenu from "./AccountMenu";
+
+export default function Sidebar() {
+  const [isOpen, setIsOpen] = useState(true);
+  return (
+    <div
+      className={`flex flex-col bg-neutral-800 transition-all duration-300 gap-4 ${isOpen ? "w-1/5" : "w-1/12"}`}
+    >
+      <div className="flex justify-end">
+        <button onClick={() => setIsOpen((prev) => !prev)} className="border">
+          {isOpen ? "Close" : "Open"}
+        </button>
+      </div>
+      <div className="border">Notes</div>
+      <div className="border">Links</div>
+      <div className="border">Canvas</div>
+      <div className="border">More</div>
+      <AccountMenu />
+    </div>
+  );
+}

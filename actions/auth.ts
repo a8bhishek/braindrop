@@ -8,7 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { authSchema } from "@/lib/validations/auth";
+import { authSchema } from "@/lib/validations/auth.schema";
 import { redirect } from "next/navigation";
 
 export type AuthState = {
@@ -16,7 +16,7 @@ export type AuthState = {
 } | null;
 
 export async function signupAction(
-  prevState: AuthState,
+  _prevState: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
   const validation = authSchema.safeParse({
@@ -61,7 +61,7 @@ export async function signupAction(
 }
 
 export async function loginAction(
-  prevState: AuthState,
+  _prevState: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
   const validation = authSchema.safeParse({

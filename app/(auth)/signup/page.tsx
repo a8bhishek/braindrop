@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { signupAction } from "@/app/actions/auth";
+import { signupAction } from "@/actions/auth";
 import Link from "next/link";
 
 export default function Signup() {
@@ -68,6 +68,7 @@ export default function Signup() {
             <input
               id="confirmpassword"
               type="password"
+              name="confirmPassword"
               required
               className="border p-2 rounded-xl"
             ></input>

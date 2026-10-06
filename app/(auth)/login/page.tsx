@@ -1,5 +1,5 @@
 "use client";
-import { loginAction } from "@/app/actions/auth";
+import { loginAction } from "@/actions/auth";
 import Link from "next/link";
 import { useActionState } from "react";
 
