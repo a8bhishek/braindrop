@@ -8,4 +8,14 @@ export const authSchema = z.object({
     .max(100, { error: "Password is too long." }),
 });
 
+export const signupSchema = authSchema
+  .extend({
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
 export type AuthInput = z.infer<typeof authSchema>;
+export type SignupInput = z.infer<typeof signupSchema>;

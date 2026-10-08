@@ -8,7 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { authSchema } from "@/lib/validations/auth.schema";
+import { authSchema, signupSchema } from "@/lib/validations/auth.schema";
 import { redirect } from "next/navigation";
 
 export type AuthState = {
@@ -19,9 +19,10 @@ export async function signupAction(
   _prevState: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const validation = authSchema.safeParse({
+  const validation = signupSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
   });
 
   if (!validation.success) {
