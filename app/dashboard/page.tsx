@@ -9,7 +9,7 @@ const widgets = [
   { id: 3, title: "Canvas", count: "3 boards", tag: "Design" },
 ];
 
-export default function dashboard() {
+export default function Dashboard() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {widgets.map((item) => (

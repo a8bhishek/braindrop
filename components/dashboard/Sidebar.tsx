@@ -3,7 +3,14 @@
 import { useState } from "react";
 import AccountMenu from "./AccountMenu";
 
-export default function Sidebar() {
+type SidebarProps = {
+  user: {
+    email: string;
+    name: string | null;
+  };
+};
+
+export default function Sidebar({ user }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <div
@@ -18,7 +25,7 @@ export default function Sidebar() {
       <div className="border">Links</div>
       <div className="border">Canvas</div>
       <div className="border">More</div>
-      <AccountMenu />
+      <AccountMenu user={user} />
     </div>
   );
 }

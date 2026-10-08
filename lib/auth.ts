@@ -62,3 +62,29 @@ export async function deleteSession() {
     cookieStore.delete("session_token");
   }
 }
+
+export async function getCurrentUser() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("session_token")?.value;
+
+  if (!token) return null;
+
+  const session = await prisma.session.findUnique({
+    where: { token },
+    select: {
+      expiresAt: true,
+      user: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!session || session.expiresAt < new Date()) {
+    return null;
+  }
+  return session.user;
+}
