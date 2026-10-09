@@ -1,0 +1,57 @@
+"use server";
+
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+
+export type CardActionState = {
+  error?: string;
+  success?: boolean;
+} | null;
+
+export async function addCardAction(
+  _prevState: CardActionState,
+  formData: FormData,
+): Promise<CardActionState> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return { error: "You must be logged in to create a card." };
+  }
+
+  const type = formData.get("type");
+
+  if (type !== "NOTE" && type !== "LINK" && type !== "CANVAS") {
+    return { error: "Invalid card type." };
+  }
+
+  const title = formData.get("title") as string;
+  const content = formData.get("content") as string | null;
+  const link = formData.get("link") as string | null;
+
+  if (!title) {
+    return { error: "Title is required" };
+  }
+
+  if (type === "LINK" && !link) {
+    return { error: "URL is required for Link cards." };
+  }
+
+  try {
+    await prisma.card.create({
+      data: {
+        type,
+        title,
+        content: content ? content : null,
+        link: link ? link : null,
+        userId: user.id,
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error creating card:", error);
+    return { error: "Failed to create card. Please try again." };
+  }
+}

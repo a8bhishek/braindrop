@@ -1,12 +1,25 @@
 "use client";
 
+import { addCardAction } from "@/actions/card";
+import { useActionState, useEffect } from "react";
+
+export type CardType = "NOTE" | "LINK" | "CANVAS";
+
 interface AddCardModalProps {
-  isOpen: boolean;
   onClose: () => void;
+  type: CardType | null;
 }
 
-export default function AddCardModal({ isOpen, onClose }: AddCardModalProps) {
-  if (!isOpen) return null;
+export default function AddCardModal({ onClose, type }: AddCardModalProps) {
+  const [state, formAction, isPending] = useActionState(addCardAction, null);
+
+  useEffect(() => {
+    if (state?.success) {
+      onClose();
+    }
+  }, [state, onClose]);
+
+  if (!type) return null;
 
   return (
     <div className="flex fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
@@ -17,17 +30,58 @@ export default function AddCardModal({ isOpen, onClose }: AddCardModalProps) {
             ✕
           </button>
         </div>
-        <div className="flex flex-col gap-4">
-          <label>title</label>
-          <input type="text" className="border"></input>
-          <label>link</label>
-          <input type="text" className="border"></input>
-          <button
-            onClick={onClose}
-            className="mt-2 p-2 rounded-md hover:bg-neutral-300 bg-neutral-200 text-black"
-          >
-            Add
-          </button>
+        <div>
+          <form action={formAction} className="flex flex-col gap-4">
+            <input type="hidden" name="type" value={type} />
+
+            <div className="flex flex-col gap-2">
+              <label className="text-xs text-neutral-400">Title</label>
+              <input
+                name="title"
+                type="text"
+                required
+                placeholder="e.g. Project Ideas"
+                className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
+              />
+            </div>
+
+            {type === "LINK" && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-400">URL</label>
+                <input
+                  name="link"
+                  type="url"
+                  required
+                  placeholder="https://..."
+                  className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
+                />
+              </div>
+            )}
+
+            {type === "NOTE" && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-400">Content</label>
+                <textarea
+                  name="content"
+                  rows={4}
+                  placeholder="Write your note here..."
+                  className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm resize-none"
+                />
+              </div>
+            )}
+
+            {state?.error && (
+              <p className="text-red-400 text-xs">{state.error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isPending}
+              className="mt-2 p-2 rounded-md hover:bg-neutral-300 bg-neutral-200 text-black"
+            >
+              {isPending ? "Adding..." : "Add"}
+            </button>
+          </form>
         </div>
       </div>
     </div>

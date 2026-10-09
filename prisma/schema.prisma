@@ -12,6 +12,12 @@ datasource db {
   provider = "postgresql"
 }
 
+enum CardType {
+NOTE
+LINK
+CANVAS
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -21,6 +27,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   session Session[]
+  cards    Card[]
 }
 
 model Session {
@@ -30,4 +37,16 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+model Card {
+id          String    @id @default(uuid())
+type        CardType
+title       String
+link        String?
+content     String?
+userId      String
+user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+createdAt   DateTime  @default(now())
+updatedAt   DateTime @updatedAt
 }
