@@ -39,7 +39,7 @@ export default function AddCardModal({ onClose, type }: AddCardModalProps) {
               <input
                 name="title"
                 type="text"
-                required
+                // required
                 placeholder="e.g. Project Ideas"
                 className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
               />
@@ -51,7 +51,7 @@ export default function AddCardModal({ onClose, type }: AddCardModalProps) {
                 <input
                   name="link"
                   type="url"
-                  required
+                  // required
                   placeholder="https://..."
                   className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
                 />

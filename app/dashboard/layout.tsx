@@ -14,11 +14,11 @@ export default async function Dashboard({
     redirect("/login");
   }
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <Sidebar user={user} />
-      <div className="flex flex-1 flex-col min-h-screen">
+      <div className="flex flex-1 flex-col h-full overflow-hidden">
         <Header />
-        <div className="flex-1 p-6">{children}</div>
+        <div className="flex-1 p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

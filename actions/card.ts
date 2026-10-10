@@ -29,11 +29,11 @@ export async function addCardAction(
   const content = formData.get("content") as string | null;
   const link = formData.get("link") as string | null;
 
-  if (!title) {
+  if (!title || title.trim() === "") {
     return { error: "Title is required" };
   }
 
-  if (type === "LINK" && !link) {
+  if (type === "LINK" && (!link || link?.trim() === "")) {
     return { error: "URL is required for Link cards." };
   }
 
@@ -53,5 +53,26 @@ export async function addCardAction(
   } catch (error) {
     console.error("Error creating card:", error);
     return { error: "Failed to create card. Please try again." };
+  }
+}
+
+export async function deleteCardAction(cardId: string) {
+  const user = await getCurrentUser();
+
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    await prisma.card.deleteMany({
+      where: {
+        userId: user.id,
+        id: cardId,
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error deleting card:", error);
+    return { error: "Failed to delete card" };
   }
 }

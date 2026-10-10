@@ -14,7 +14,7 @@ export default function Sidebar({ user }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <div
-      className={`flex flex-col bg-neutral-800 transition-all duration-300 gap-4 ${isOpen ? "w-1/5" : "w-1/12"}`}
+      className={`flex flex-col h-screen bg-neutral-800 transition-all duration-300 gap-4 ${isOpen ? "w-1/5" : "w-1/12"}`}
     >
       <div className="flex justify-end">
         <button onClick={() => setIsOpen((prev) => !prev)} className="border">

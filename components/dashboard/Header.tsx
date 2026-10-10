@@ -1,30 +1,44 @@
 "use client";
 
 import { useState } from "react";
-import DropdownMenu from "./DropdownMenu";
 import AddCardModal, { CardType } from "./AddCardModal";
+import Dropdown from "../ui/dropdown";
 
 export default function Header() {
   const [selectedType, setSelectedType] = useState<CardType | null>(null);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  function handleSelectType(type: CardType) {
-    setIsMenuOpen(false);
-    setSelectedType(type);
-  }
 
   return (
     <header className="flex justify-end gap-5 p-4">
       <button className="text-sm cursor-pointer">Share</button>
-      <div className="relative">
-        <button
-          onClick={() => setIsMenuOpen((p) => !p)}
-          className="text-sm cursor-pointer"
+
+      <Dropdown
+        button={
+          <button className="text-sm cursor-pointer hover:text-white">
+            + Add
+          </button>
+        }
+        className="right-0 mt-2 w-36 text-sm"
+      >
+        <div
+          onClick={() => setSelectedType("NOTE")}
+          className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
         >
-          + Add
-        </button>
-        {isMenuOpen && <DropdownMenu onSelect={handleSelectType} />}
-      </div>
+          Note
+        </div>
+        <div
+          onClick={() => setSelectedType("LINK")}
+          className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+        >
+          Link
+        </div>
+        <div
+          onClick={() => setSelectedType("CANVAS")}
+          className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+        >
+          Canvas
+        </div>
+      </Dropdown>
+
       <button className="text-sm cursor-pointer">•••</button>
       {selectedType && (
         <AddCardModal
