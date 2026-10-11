@@ -17,7 +17,7 @@ export default function Header() {
             + Add
           </button>
         }
-        className="right-0 mt-2 w-36 text-sm"
+        className="right-0 mt-2 w-40 text-sm"
       >
         <div
           onClick={() => setSelectedType("NOTE")}

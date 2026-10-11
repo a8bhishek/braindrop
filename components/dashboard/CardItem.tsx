@@ -11,10 +11,33 @@ type Card = {
   createdAt: Date;
 };
 
-import { deleteCardAction } from "@/actions/card";
+import { deleteCardAction, updateCardAction } from "@/actions/card";
 import Dropdown from "../ui/dropdown";
+import { useState } from "react";
 
 export function CardItem({ card }: { card: Card }) {
+  const [newTitle, setNewTitle] = useState(card.title);
+  const [isEditing, setIsEditing] = useState(false);
+
+  async function handleSave() {
+    if (newTitle.trim() === "" || newTitle === card.title) {
+      setNewTitle(card.title);
+      setIsEditing(false);
+      return;
+    }
+    setIsEditing(false);
+    await updateCardAction(card.id, newTitle);
+  }
+
+  async function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      handleSave();
+    } else if (e.key === "Escape") {
+      setNewTitle(card.title);
+      setIsEditing(false);
+    }
+  }
+
   return (
     <div className="flex flex-col justify-between aspect-square border border-neutral-500 rounded-xl p-4 bg-neutral-900 hover:border-neutral-400 transition-color">
       <div>
@@ -31,7 +54,10 @@ export function CardItem({ card }: { card: Card }) {
             }
             className="right-0 mt-2 w-32 text-sm"
           >
-            <div className="p-2 hover:bg-neutral-800 rounded cursor-pointer">
+            <div
+              onClick={() => setIsEditing(true)}
+              className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+            >
               Edit
             </div>
             <div
@@ -42,10 +68,21 @@ export function CardItem({ card }: { card: Card }) {
             </div>
           </Dropdown>
         </div>
-        <h3 className="font-semibold text-base mt-2 truncate text-white">
-          {card.title}
-        </h3>
-
+        {isEditing ? (
+          <input
+            type="text"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onBlur={handleSave}
+            autoFocus
+            className="bg-neutral-800 border border-neutral-600 rounded px-2 py-1 text-sm text-white w-full outline-none focus:border-neutral-400"
+          />
+        ) : (
+          <h3 className="font-semibold text-base mt-2 truncate text-white">
+            {card.title}
+          </h3>
+        )}
         {card.type === "NOTE" && card.content && (
           <p className="text-sm text-neutral-400 mt-2 line-clamp-4 whitespace-pre-wrap">
             {card.content}

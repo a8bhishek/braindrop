@@ -76,3 +76,30 @@ export async function deleteCardAction(cardId: string) {
     return { error: "Failed to delete card" };
   }
 }
+
+export async function updateCardAction(cardId: string, title: string) {
+  const user = await getCurrentUser();
+
+  if (!user) return { error: "Unauthorized" };
+  if (!title || title.trim() === "") {
+    return { error: "Title cannot be empty" };
+  }
+
+  try {
+    await prisma.card.updateMany({
+      where: {
+        id: cardId,
+        userId: user.id,
+      },
+      data: {
+        title: title.trim(),
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error updating card:", error);
+    return { error: "Failed to update card" };
+  }
+}
