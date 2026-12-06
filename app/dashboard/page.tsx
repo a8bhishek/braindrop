@@ -1,12 +1,23 @@
 import { CardItem } from "@/components/dashboard/CardItem";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { CardType } from "@/generated/prisma/enums";
 
-export default async function Dashboard() {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const { type } = await searchParams;
   const user = await getCurrentUser();
 
+  const validTypes = Object.values(CardType);
+  const filterType = validTypes.includes(type as CardType)
+    ? (type as CardType)
+    : undefined;
+
   const cards = await prisma.card.findMany({
-    where: { userId: user?.id },
+    where: { userId: user?.id, type: filterType },
     orderBy: { createdAt: "desc" },
   });
 
