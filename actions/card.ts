@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -101,5 +102,85 @@ export async function updateCardAction(cardId: string, title: string) {
   } catch (error) {
     console.error("Error updating card:", error);
     return { error: "Failed to update card" };
+  }
+}
+
+export async function shareCardAction(
+  cardId: string,
+): Promise<{ shareToken?: string; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        userId: user.id,
+      },
+      select: {
+        id: true,
+        shareToken: true,
+      },
+    });
+
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    if (existingCard.shareToken) {
+      return { shareToken: existingCard.shareToken };
+    }
+
+    const token = crypto.randomBytes(16).toString("hex");
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: { shareToken: token },
+    });
+
+    revalidatePath("/dashboard");
+    return { shareToken: token };
+  } catch (error) {
+    console.error("Error sharing card:", error);
+    return { error: "Failed to share card" };
+  }
+}
+
+export async function unshareCardAction(
+  cardId: string,
+): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        userId: user.id,
+      },
+      select: {
+        id: true,
+        shareToken: true,
+      },
+    });
+
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: { shareToken: null },
+    });
+
+    revalidatePath("/dashboard");
+
+    if (existingCard.shareToken) {
+      revalidatePath(`/share/${existingCard.shareToken}`);
+    }
+    return { success: true };
+  } catch (error) {
+    console.error("Error unsharing card:", error);
+    return { error: "Failed to stop sharing card" };
   }
 }

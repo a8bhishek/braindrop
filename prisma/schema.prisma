@@ -13,9 +13,9 @@ datasource db {
 }
 
 enum CardType {
-NOTE
-LINK
-CANVAS
+  NOTE
+  LINK
+  CANVAS
 }
 
 model User {
@@ -27,7 +27,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   session Session[]
-  cards    Card[]
+  cards   Card[]
 }
 
 model Session {
@@ -40,13 +40,14 @@ model Session {
 }
 
 model Card {
-id          String    @id @default(uuid())
-type        CardType
-title       String
-link        String?
-content     String?
-userId      String
-user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-createdAt   DateTime  @default(now())
-updatedAt   DateTime @updatedAt
+  id         String   @id @default(uuid())
+  type       CardType
+  title      String
+  link       String?
+  content    String?
+  shareToken String?  @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }

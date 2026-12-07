@@ -1,6 +1,14 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { CardType } from "./AddCardModal";
+import {
+  deleteCardAction,
+  shareCardAction,
+  unshareCardAction,
+  updateCardAction,
+} from "@/actions/card";
+import Dropdown from "../ui/dropdown";
 
 type Card = {
   id: string;
@@ -8,16 +16,22 @@ type Card = {
   title: string;
   content: string | null;
   link: string | null;
+  shareToken: string | null;
   createdAt: Date;
 };
-
-import { deleteCardAction, updateCardAction } from "@/actions/card";
-import Dropdown from "../ui/dropdown";
-import { useState } from "react";
 
 export function CardItem({ card }: { card: Card }) {
   const [newTitle, setNewTitle] = useState(card.title);
   const [isEditing, setIsEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   async function handleSave() {
     if (newTitle.trim() === "" || newTitle === card.title) {
@@ -38,13 +52,52 @@ export function CardItem({ card }: { card: Card }) {
     }
   }
 
+  async function handleShare() {
+    if (isSharing) return;
+    setIsSharing(true);
+
+    try {
+      const result = await shareCardAction(card.id);
+      if (result.shareToken) {
+        const shareUrl = `${window.location.origin}/share/${result.shareToken}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setCopied(true);
+          if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+          copiedTimerRef.current = setTimeout(() => setCopied(false), 2000);
+        } catch {}
+      }
+    } finally {
+      setIsSharing(false);
+    }
+  }
+
+  async function handleUnshare() {
+    if (isSharing) return;
+    setIsSharing(true);
+
+    try {
+      await unshareCardAction(card.id);
+      setCopied(false);
+    } finally {
+      setIsSharing(false);
+    }
+  }
+
   return (
     <div className="flex flex-col justify-between aspect-square border border-neutral-500 rounded-xl p-4 bg-neutral-900 hover:border-neutral-400 transition-color">
       <div>
-        <div className="flex justify-between items-start">
-          <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700">
-            {card.type}
-          </span>
+        <div className="flex justify-between items-start gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700">
+              {card.type}
+            </span>
+            {card.shareToken && (
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                Shared
+              </span>
+            )}
+          </div>
 
           <Dropdown
             button={
@@ -60,6 +113,22 @@ export function CardItem({ card }: { card: Card }) {
             >
               Edit
             </div>
+
+            <div
+              onClick={handleShare}
+              className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+            >
+              {card.shareToken ? "Copy share link" : "Share"}
+            </div>
+            {card.shareToken && (
+              <div
+                onClick={handleUnshare}
+                className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-amber-400"
+              >
+                Stop sharing
+              </div>
+            )}
+
             <div
               onClick={() => deleteCardAction(card.id)}
               className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"
@@ -99,8 +168,9 @@ export function CardItem({ card }: { card: Card }) {
           </a>
         )}
       </div>
-      <div className="text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
-        {new Date(card.createdAt).toLocaleDateString()}
+      <div className="flex items-center justify-between text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
+        <span>{new Date(card.createdAt).toLocaleDateString()}</span>
+        {copied && <span className="text-emerald-400">Link copied!</span>}
       </div>
     </div>
   );
