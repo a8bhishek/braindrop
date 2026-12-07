@@ -20,7 +20,9 @@ export default async function Dashboard({
         <Sidebar user={user} />
       </Suspense>
       <div className="flex flex-1 flex-col h-full overflow-hidden">
-        <Header />
+        <Suspense fallback={null}>
+          <Header />
+        </Suspense>
         <div className="flex-1 p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
