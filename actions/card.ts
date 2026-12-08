@@ -10,6 +10,15 @@ export type CardActionState = {
   success?: boolean;
 } | null;
 
+function isValidHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export async function addCardAction(
   _prevState: CardActionState,
   formData: FormData,
@@ -29,22 +38,28 @@ export async function addCardAction(
   const title = formData.get("title") as string;
   const content = formData.get("content") as string | null;
   const link = formData.get("link") as string | null;
+  const trimmedLink = link?.trim() ?? "";
 
   if (!title || title.trim() === "") {
     return { error: "Title is required" };
   }
 
-  if (type === "LINK" && (!link || link?.trim() === "")) {
-    return { error: "URL is required for Link cards." };
+  if (type === "LINK") {
+    if (!trimmedLink) {
+      return { error: "URL is required for Link cards." };
+    }
+    if (!isValidHttpUrl(trimmedLink)) {
+      return { error: "Please enter a valid http:// or https:// URL." };
+    }
   }
 
   try {
     await prisma.card.create({
       data: {
         type,
-        title,
-        content: content ? content : null,
-        link: link ? link : null,
+        title: title.trim(),
+        content: content?.trim() ? content.trim() : null,
+        link: type === "LINK" ? trimmedLink : null,
         userId: user.id,
       },
     });
@@ -78,26 +93,72 @@ export async function deleteCardAction(cardId: string) {
   }
 }
 
-export async function updateCardAction(cardId: string, title: string) {
+export async function updateCardAction(
+  cardId: string,
+  data: {
+    title: string;
+    content?: string | null;
+    link?: string | null;
+  },
+): Promise<{ success?: boolean; error?: string }> {
   const user = await getCurrentUser();
-
   if (!user) return { error: "Unauthorized" };
-  if (!title || title.trim() === "") {
+
+  const trimmedTitle = data.title?.trim();
+  if (!trimmedTitle) {
     return { error: "Title cannot be empty" };
   }
 
   try {
-    await prisma.card.updateMany({
+    const existingCard = await prisma.card.findFirst({
       where: {
         id: cardId,
         userId: user.id,
       },
-      data: {
-        title: title.trim(),
+      select: {
+        id: true,
+        type: true,
+        shareToken: true,
       },
     });
 
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    const updateData: {
+      title: string;
+      content?: string | null;
+      link?: string | null;
+    } = {
+      title: trimmedTitle,
+    };
+
+    if (existingCard.type === "NOTE" && data.content !== undefined) {
+      const trimmedContent = data.content?.trim() ?? "";
+      updateData.content = trimmedContent ? trimmedContent : null;
+    }
+
+    if (existingCard.type === "LINK" && data.link !== undefined) {
+      const trimmedLink = data.link?.trim() ?? "";
+      if (!trimmedLink) {
+        return { error: "URL cannot be empty for Link cards" };
+      }
+      if (!isValidHttpUrl(trimmedLink)) {
+        return { error: "Please enter a valid http:// or https:// URL." };
+      }
+      updateData.link = trimmedLink;
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: updateData,
+    });
+
     revalidatePath("/dashboard");
+    if (existingCard.shareToken) {
+      revalidatePath(`/share/${existingCard.shareToken}`);
+    }
     return { success: true };
   } catch (error) {
     console.error("Error updating card:", error);

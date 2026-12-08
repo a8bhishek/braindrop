@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CardType } from "./AddCardModal";
 import {
   deleteCardAction,
   shareCardAction,
@@ -9,20 +8,12 @@ import {
   updateCardAction,
 } from "@/actions/card";
 import Dropdown from "../ui/dropdown";
+import CardDetailModal, { CardData } from "./CardDetailModal";
 
-type Card = {
-  id: string;
-  type: CardType;
-  title: string;
-  content: string | null;
-  link: string | null;
-  shareToken: string | null;
-  createdAt: Date;
-};
-
-export function CardItem({ card }: { card: Card }) {
+export function CardItem({ card }: { card: CardData }) {
   const [newTitle, setNewTitle] = useState(card.title);
   const [isEditing, setIsEditing] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,7 +31,7 @@ export function CardItem({ card }: { card: Card }) {
       return;
     }
     setIsEditing(false);
-    await updateCardAction(card.id, newTitle);
+    await updateCardAction(card.id, { title: newTitle });
   }
 
   async function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -85,93 +76,108 @@ export function CardItem({ card }: { card: Card }) {
   }
 
   return (
-    <div className="flex flex-col justify-between aspect-square border border-neutral-500 rounded-xl p-4 bg-neutral-900 hover:border-neutral-400 transition-color">
-      <div>
-        <div className="flex justify-between items-start gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700">
-              {card.type}
-            </span>
-            {card.shareToken && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                Shared
+    <>
+      <div
+        onClick={() => !isEditing && setIsDetailOpen(true)}
+        className="flex flex-col justify-between aspect-square border border-neutral-500 rounded-xl p-4 bg-neutral-900 hover:border-neutral-400 transition-color cursor-pointer"
+      >
+        <div>
+          <div className="flex justify-between items-start gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700">
+                {card.type}
               </span>
-            )}
-          </div>
-
-          <Dropdown
-            button={
-              <button className="cursor-pointer text-neutral-400 hover:text-white">
-                •••
-              </button>
-            }
-            className="right-0 mt-2 w-32 text-sm"
-          >
-            <div
-              onClick={() => setIsEditing(true)}
-              className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
-            >
-              Edit
+              {card.shareToken && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  Shared
+                </span>
+              )}
             </div>
 
-            <div
-              onClick={handleShare}
-              className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
-            >
-              {card.shareToken ? "Copy share link" : "Share"}
-            </div>
-            {card.shareToken && (
-              <div
-                onClick={handleUnshare}
-                className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-amber-400"
+            <div onClick={(e) => e.stopPropagation()}>
+              <Dropdown
+                button={
+                  <button className="cursor-pointer text-neutral-400 hover:text-white">
+                    •••
+                  </button>
+                }
+                className="right-0 mt-2 w-32 text-sm"
               >
-                Stop sharing
-              </div>
-            )}
+                <div
+                  onClick={() => {
+                    setNewTitle(card.title);
+                    setIsEditing(true);
+                  }}
+                  className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+                >
+                  Edit
+                </div>
 
-            <div
-              onClick={() => deleteCardAction(card.id)}
-              className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"
-            >
-              Delete
+                <div
+                  onClick={handleShare}
+                  className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+                >
+                  {card.shareToken ? "Copy share link" : "Share"}
+                </div>
+                {card.shareToken && (
+                  <div
+                    onClick={handleUnshare}
+                    className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-amber-400"
+                  >
+                    Stop sharing
+                  </div>
+                )}
+
+                <div
+                  onClick={() => deleteCardAction(card.id)}
+                  className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"
+                >
+                  Delete
+                </div>
+              </Dropdown>
             </div>
-          </Dropdown>
+          </div>
+          {isEditing ? (
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={handleKeyDown}
+              onBlur={handleSave}
+              onClick={(e) => e.stopPropagation()}
+              autoFocus
+              className="bg-neutral-800 border border-neutral-600 rounded px-2 py-1 text-sm text-white w-full outline-none focus:border-neutral-400"
+            />
+          ) : (
+            <h3 className="font-semibold text-base mt-2 truncate text-white">
+              {card.title}
+            </h3>
+          )}
+          {card.type === "NOTE" && card.content && (
+            <p className="text-sm text-neutral-400 mt-2 line-clamp-4 whitespace-pre-wrap">
+              {card.content}
+            </p>
+          )}
+          {card.type === "LINK" && card.link && (
+            <a
+              href={card.link}
+              onClick={(e) => e.stopPropagation()}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-blue-400 hover:underline mt-2 block truncate"
+            >
+              {card.link}
+            </a>
+          )}
         </div>
-        {isEditing ? (
-          <input
-            type="text"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            onKeyDown={handleKeyDown}
-            onBlur={handleSave}
-            autoFocus
-            className="bg-neutral-800 border border-neutral-600 rounded px-2 py-1 text-sm text-white w-full outline-none focus:border-neutral-400"
-          />
-        ) : (
-          <h3 className="font-semibold text-base mt-2 truncate text-white">
-            {card.title}
-          </h3>
-        )}
-        {card.type === "NOTE" && card.content && (
-          <p className="text-sm text-neutral-400 mt-2 line-clamp-4 whitespace-pre-wrap">
-            {card.content}
-          </p>
-        )}
-        {card.type === "LINK" && card.link && (
-          <a
-            href={card.link}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-blue-400 hover:underline mt-2 block truncate"
-          >
-            {card.link}
-          </a>
-        )}
+        <div className="flex items-center justify-between text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
+          <span>{new Date(card.createdAt).toLocaleDateString()}</span>
+          {copied && <span className="text-emerald-400">Link copied!</span>}
+        </div>
       </div>
-      <div className="flex items-center justify-between text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
-        <span>{new Date(card.createdAt).toLocaleDateString()}</span>
-        {copied && <span className="text-emerald-400">Link copied!</span>}
-      </div>
-    </div>
+      {isDetailOpen && (
+        <CardDetailModal card={card} onClose={() => setIsDetailOpen(false)} />
+      )}
+    </>
   );
 }
