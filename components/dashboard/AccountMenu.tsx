@@ -1,6 +1,7 @@
 "use client";
 
 import { logoutAction } from "@/actions/auth";
+import Link from "next/link";
 import Dropdown from "../ui/dropdown";
 
 type AccountMenuProps = {
@@ -43,12 +44,18 @@ export default function AccountMenu({
             {user.email}
           </div>
         )}
-        <div className="p-2 hover:bg-neutral-800 rounded cursor-pointer">
+        <Link
+          href="/dashboard/profile"
+          className="block p-2 hover:bg-neutral-800 rounded cursor-pointer"
+        >
           Profile
-        </div>
-        <div className="p-2 hover:bg-neutral-800 rounded cursor-pointer">
+        </Link>
+        <Link
+          href="/dashboard/settings"
+          className="block p-2 hover:bg-neutral-800 rounded cursor-pointer"
+        >
           Settings
-        </div>
+        </Link>
         <div
           onClick={() => logoutAction()}
           className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"

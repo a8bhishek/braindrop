@@ -17,5 +17,19 @@ export const signupSchema = authSchema
     path: ["confirmPassword"],
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required").max(100),
+    newPassword: z
+      .string()
+      .min(6, "New password must be at least 6 characters long")
+      .max(100, "Password is too long"),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "New passwords do not match",
+    path: ["confirmPassword"],
+  });
+
 export type AuthInput = z.infer<typeof authSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
