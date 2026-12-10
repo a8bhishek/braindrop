@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { CardType } from "./AddCardModal";
-import { updateCardAction } from "@/actions/card";
+import { retryIngestAction, updateCardAction } from "@/actions/card";
+
+export type IngestStatus = "NONE" | "PENDING" | "READY" | "FAILED";
 
 export type CardData = {
   id: string;
@@ -10,6 +12,9 @@ export type CardData = {
   title: string;
   content: string | null;
   link: string | null;
+  extractedText: string | null;
+  ingestStatus: IngestStatus;
+  ingestError: string | null;
   shareToken: string | null;
   createdAt: Date;
 };
@@ -28,6 +33,22 @@ export default function CardDetailModal({
   const [link, setLink] = useState(card.link ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  async function handleRetry() {
+    if (isRetrying) return;
+    setIsRetrying(true);
+    try {
+      const result = await retryIngestAction(card.id);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      onClose();
+    } finally {
+      setIsRetrying(false);
+    }
+  }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -109,28 +130,68 @@ export default function CardDetailModal({
           )}
 
           {card.type === "LINK" && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs text-neutral-400">URL</label>
-                {card.link && (
-                  <a
-                    href={card.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-blue-400 hover:underline"
+            <>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-neutral-400">URL</label>
+                  {card.link && (
+                    <a
+                      href={card.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-400 hover:underline"
+                    >
+                      Open link ↗
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://..."
+                  className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-neutral-400">
+                    Saved Reader Copy
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRetry}
+                    disabled={isRetrying || card.ingestStatus === "PENDING"}
+                    className="text-xs text-neutral-300 hover:text-white underline disabled:opacity-50 cursor-pointer"
                   >
-                    Open link ↗
-                  </a>
+                    {card.ingestStatus === "PENDING"
+                      ? "Fetching..."
+                      : card.ingestStatus === "FAILED"
+                        ? "Retry fetch"
+                        : "Re-fetch page"}
+                  </button>
+                </div>
+
+                {card.ingestStatus === "PENDING" && (
+                  <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                    Fetching readable text from this page...
+                  </p>
+                )}
+
+                {card.ingestStatus === "FAILED" && (
+                  <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+                    {card.ingestError || "Could not fetch this webpage."}
+                  </p>
+                )}
+
+                {card.ingestStatus === "READY" && card.extractedText && (
+                  <div className="max-h-56 overflow-y-auto rounded-lg border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-300 leading-relaxed whitespace-pre-wrap">
+                    {card.extractedText}
+                  </div>
                 )}
               </div>
-              <input
-                type="text"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder="https://..."
-                className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
-              />
-            </div>
+            </>
           )}
 
           {card.type === "CANVAS" && (

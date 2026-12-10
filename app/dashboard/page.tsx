@@ -2,6 +2,7 @@ import { CardItem } from "@/components/dashboard/CardItem";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CardType } from "@/generated/prisma/enums";
+import PendingIngestPoller from "@/components/dashboard/PendingIngestPoller";
 
 export default async function Dashboard({
   searchParams,
@@ -28,6 +29,7 @@ export default async function Dashboard({
               { title: { contains: trimmedQ, mode: "insensitive" } },
               { content: { contains: trimmedQ, mode: "insensitive" } },
               { link: { contains: trimmedQ, mode: "insensitive" } },
+              { extractedText: { contains: trimmedQ, mode: "insensitive" } },
             ],
           }
         : {}),
@@ -54,11 +56,16 @@ export default async function Dashboard({
     );
   }
 
+  const hasPending = cards.some((card) => card.ingestStatus === "PENDING");
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-      {cards.map((card) => (
-        <CardItem key={card.id} card={card} />
-      ))}
-    </div>
+    <>
+      <PendingIngestPoller hasPending={hasPending} />
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {cards.map((card) => (
+          <CardItem key={card.id} card={card} />
+        ))}
+      </div>
+    </>
   );
 }

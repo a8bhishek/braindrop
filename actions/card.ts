@@ -4,6 +4,8 @@ import crypto from "crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { getHostnameFallback, ingestLinkCard } from "@/lib/ingest";
 
 export type CardActionState = {
   error?: string;
@@ -35,12 +37,13 @@ export async function addCardAction(
     return { error: "Invalid card type." };
   }
 
-  const title = formData.get("title") as string;
+  const rawTitle = (formData.get("title") as string | null) ?? "";
+  const trimmedTitle = rawTitle.trim();
   const content = formData.get("content") as string | null;
   const link = formData.get("link") as string | null;
   const trimmedLink = link?.trim() ?? "";
 
-  if (!title || title.trim() === "") {
+  if (type !== "LINK" && !trimmedTitle) {
     return { error: "Title is required" };
   }
 
@@ -53,16 +56,27 @@ export async function addCardAction(
     }
   }
 
+  const initialTitle =
+    trimmedTitle || (type === "LINK" ? getHostnameFallback(trimmedLink) : "");
+
   try {
-    await prisma.card.create({
+    const createdCard = await prisma.card.create({
       data: {
         type,
-        title: title.trim(),
+        title: initialTitle,
         content: content?.trim() ? content.trim() : null,
         link: type === "LINK" ? trimmedLink : null,
+        ingestStatus: type === "LINK" ? "PENDING" : "NONE",
         userId: user.id,
       },
+      select: { id: true },
     });
+
+    if (type === "LINK") {
+      after(async () => {
+        await ingestLinkCard(createdCard.id, { autoTitle: !trimmedTitle });
+      });
+    }
 
     revalidatePath("/dashboard");
     return { success: true };
@@ -243,5 +257,48 @@ export async function unshareCardAction(
   } catch (error) {
     console.error("Error unsharing card:", error);
     return { error: "Failed to stop sharing card" };
+  }
+}
+
+export async function retryIngestAction(
+  cardId: string,
+): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        userId: user.id,
+      },
+      select: {
+        id: true,
+        type: true,
+        link: true,
+      },
+    });
+
+    if (!existingCard || existingCard.type !== "LINK" || !existingCard.link) {
+      return { error: "Link card not found" };
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: {
+        ingestStatus: "PENDING",
+        ingestError: null,
+      },
+    });
+
+    after(async () => {
+      await ingestLinkCard(existingCard.id);
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error retrying card ingest:", error);
+    return { error: "Failed to retry fetching link" };
   }
 }

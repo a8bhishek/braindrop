@@ -35,13 +35,18 @@ export default function AddCardModal({ onClose, type }: AddCardModalProps) {
             <input type="hidden" name="type" value={type} />
 
             <div className="flex flex-col gap-2">
-              <label className="text-xs text-neutral-400">Title</label>
+              <label className="text-xs text-neutral-400">
+                {type === "LINK" ? "Title (optional — auto-fetched)" : "Title"}
+              </label>
               <input
                 name="title"
                 type="text"
-                autoFocus
-                // required
-                placeholder="e.g. Project Ideas"
+                autoFocus={type !== "LINK"}
+                placeholder={
+                  type === "LINK"
+                    ? "Leave blank to fetch from page..."
+                    : "e.g. Project Ideas"
+                }
                 className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
               />
             </div>
@@ -52,6 +57,7 @@ export default function AddCardModal({ onClose, type }: AddCardModalProps) {
                 <input
                   name="link"
                   type="url"
+                  autoFocus={type === "LINK"}
                   // required
                   placeholder="https://..."
                   className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"

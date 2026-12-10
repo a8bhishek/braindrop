@@ -6,6 +6,7 @@ import {
   shareCardAction,
   unshareCardAction,
   updateCardAction,
+  retryIngestAction,
 } from "@/actions/card";
 import Dropdown from "../ui/dropdown";
 import CardDetailModal, { CardData } from "./CardDetailModal";
@@ -92,6 +93,17 @@ export function CardItem({ card }: { card: CardData }) {
                   Shared
                 </span>
               )}
+
+              {card.type === "LINK" && card.ingestStatus === "PENDING" && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                  Fetching...
+                </span>
+              )}
+              {card.type === "LINK" && card.ingestStatus === "FAILED" && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/30">
+                  Failed
+                </span>
+              )}
             </div>
 
             <div onClick={(e) => e.stopPropagation()}>
@@ -128,6 +140,16 @@ export function CardItem({ card }: { card: CardData }) {
                   </div>
                 )}
 
+                {card.type === "LINK" && (
+                  <div
+                    onClick={() => retryIngestAction(card.id)}
+                    className="p-2 hover:bg-neutral-800 rounded cursor-pointer"
+                  >
+                    {card.ingestStatus === "FAILED"
+                      ? "Retry fetch"
+                      : "Re-fetch page"}
+                  </div>
+                )}
                 <div
                   onClick={() => deleteCardAction(card.id)}
                   className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"
@@ -169,6 +191,19 @@ export function CardItem({ card }: { card: CardData }) {
               {card.link}
             </a>
           )}
+
+          {card.type === "LINK" && card.extractedText && (
+            <p className="text-xs text-neutral-400 mt-2 line-clamp-3 whitespace-pre-wrap">
+              {card.extractedText}
+            </p>
+          )}
+          {card.type === "LINK" &&
+            card.ingestStatus === "FAILED" &&
+            card.ingestError && (
+              <p className="text-xs text-red-400/90 mt-2 line-clamp-2">
+                {card.ingestError}
+              </p>
+            )}
         </div>
         <div className="flex items-center justify-between text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
           <span>{new Date(card.createdAt).toLocaleDateString()}</span>

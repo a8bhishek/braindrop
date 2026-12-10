@@ -18,6 +18,13 @@ enum CardType {
   CANVAS
 }
 
+enum IngestStatus {
+  NONE
+  PENDING
+  READY
+  FAILED
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -40,14 +47,17 @@ model Session {
 }
 
 model Card {
-  id         String   @id @default(uuid())
-  type       CardType
-  title      String
-  link       String?
-  content    String?
-  shareToken String?  @unique
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id            String       @id @default(uuid())
+  type          CardType
+  title         String
+  link          String?
+  content       String?
+  extractedText String?
+  ingestStatus  IngestStatus @default(NONE)
+  ingestError   String?
+  shareToken    String?      @unique
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 }
