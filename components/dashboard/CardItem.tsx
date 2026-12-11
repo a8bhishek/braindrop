@@ -84,7 +84,7 @@ export function CardItem({ card }: { card: CardData }) {
       >
         <div>
           <div className="flex justify-between items-start gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-neutral-700">
                 {card.type}
               </span>
@@ -102,6 +102,16 @@ export function CardItem({ card }: { card: CardData }) {
               {card.type === "LINK" && card.ingestStatus === "FAILED" && (
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/30">
                   Failed
+                </span>
+              )}
+              {card.aiStatus === "PENDING" && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                  AI...
+                </span>
+              )}
+              {card.aiStatus === "FAILED" && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/30">
+                  AI failed
                 </span>
               )}
             </div>
@@ -192,9 +202,9 @@ export function CardItem({ card }: { card: CardData }) {
             </a>
           )}
 
-          {card.type === "LINK" && card.extractedText && (
+          {card.type === "LINK" && (card.aiSummary || card.extractedText) && (
             <p className="text-xs text-neutral-400 mt-2 line-clamp-3 whitespace-pre-wrap">
-              {card.extractedText}
+              {card.aiSummary || card.extractedText}
             </p>
           )}
           {card.type === "LINK" &&
@@ -205,6 +215,24 @@ export function CardItem({ card }: { card: CardData }) {
               </p>
             )}
         </div>
+        {card.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {card.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag.id}
+                className="text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700"
+              >
+                #{tag.name}
+              </span>
+            ))}
+            {card.tags.length > 3 && (
+              <span className="text-[10px] px-1.5 py-0.5 text-neutral-500">
+                +{card.tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between text-[10px] text-neutral-500 pt-2 border-t border-neutral-800">
           <span>{new Date(card.createdAt).toLocaleDateString()}</span>
           {copied && <span className="text-emerald-400">Link copied!</span>}

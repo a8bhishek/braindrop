@@ -7,10 +7,16 @@ import PendingIngestPoller from "@/components/dashboard/PendingIngestPoller";
 export default async function Dashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string; sort?: string }>;
+  searchParams: Promise<{
+    type?: string;
+    q?: string;
+    sort?: string;
+    tag?: string;
+  }>;
 }) {
-  const { type, q, sort } = await searchParams;
+  const { type, q, sort, tag } = await searchParams;
   const trimmedQ = q?.trim();
+  const trimmedTag = tag?.trim().toLowerCase();
 
   const user = await getCurrentUser();
 
@@ -23,6 +29,7 @@ export default async function Dashboard({
     where: {
       userId: user?.id,
       type: filterType,
+      ...(trimmedTag ? { tags: { some: { name: trimmedTag } } } : {}),
       ...(trimmedQ
         ? {
             OR: [
@@ -30,9 +37,21 @@ export default async function Dashboard({
               { content: { contains: trimmedQ, mode: "insensitive" } },
               { link: { contains: trimmedQ, mode: "insensitive" } },
               { extractedText: { contains: trimmedQ, mode: "insensitive" } },
+              { aiSummary: { contains: trimmedQ, mode: "insensitive" } },
+              {
+                tags: {
+                  some: { name: { contains: trimmedQ, mode: "insensitive" } },
+                },
+              },
             ],
           }
         : {}),
+    },
+    include: {
+      tags: {
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      },
     },
     orderBy: { createdAt: sort === "asc" ? "asc" : "desc" },
   });
@@ -43,9 +62,11 @@ export default async function Dashboard({
         <p className="text-base font-medium">
           {trimmedQ
             ? `No cards match "${trimmedQ}"`
-            : filterType
-              ? `No ${filterType.toLowerCase()} yet`
-              : "No cards yet"}
+            : trimmedTag
+              ? `No cards tagged #${trimmedTag}`
+              : filterType
+                ? `No ${filterType.toLowerCase()} yet`
+                : "No cards yet"}
         </p>
         <p className="text-sm mt-1">
           {trimmedQ
@@ -56,7 +77,9 @@ export default async function Dashboard({
     );
   }
 
-  const hasPending = cards.some((card) => card.ingestStatus === "PENDING");
+  const hasPending = cards.some(
+    (card) => card.ingestStatus === "PENDING" || card.aiStatus === "PENDING",
+  );
 
   return (
     <>

@@ -2,6 +2,7 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import * as cheerio from "cheerio";
 import { prisma } from "./prisma";
+import { enrichCardWithAi } from "./ai";
 
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 5;
@@ -276,6 +277,8 @@ export async function ingestLinkCard(
       extractedTitle &&
       (options?.autoTitle || card.title === getHostnameFallback(card.link));
 
+    const hasTextForAi = Boolean((text ?? extractedTitle)?.trim());
+
     await prisma.card.update({
       where: { id: card.id },
       data: {
@@ -283,8 +286,13 @@ export async function ingestLinkCard(
         extractedText: text,
         ingestStatus: "READY",
         ingestError: null,
+        aiStatus: hasTextForAi ? "PENDING" : "NONE",
       },
     });
+
+    if (hasTextForAi) {
+      await enrichCardWithAi(card.id);
+    }
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to fetch website.";

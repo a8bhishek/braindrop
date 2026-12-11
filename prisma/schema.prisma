@@ -25,6 +25,13 @@ enum IngestStatus {
   FAILED
 }
 
+enum AiStatus {
+  NONE
+  PENDING
+  READY
+  FAILED
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -35,6 +42,7 @@ model User {
 
   session Session[]
   cards   Card[]
+  tags    Tag[]
 }
 
 model Session {
@@ -55,9 +63,25 @@ model Card {
   extractedText String?
   ingestStatus  IngestStatus @default(NONE)
   ingestError   String?
+  aiSummary     String?
+  aiStatus      AiStatus     @default(NONE)
+  aiError       String?
   shareToken    String?      @unique
   userId        String
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags          Tag[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards     Card[]
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name])
+  @@index([userId])
 }

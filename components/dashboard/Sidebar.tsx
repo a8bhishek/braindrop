@@ -14,11 +14,18 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 
+type SidebarTag = {
+  id: string;
+  name: string;
+  _count: { cards: number };
+};
+
 type SidebarProps = {
   user: {
     email: string;
     name: string | null;
   };
+  tags: SidebarTag[];
 };
 
 const navItems = [
@@ -38,10 +45,11 @@ const navItems = [
   },
 ];
 
-export default function Sidebar({ user }: SidebarProps) {
+export default function Sidebar({ user, tags }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(true);
   const searchParams = useSearchParams();
   const currentType = searchParams.get("type");
+  const currentTag = searchParams.get("tag");
 
   return (
     <aside
@@ -93,7 +101,11 @@ export default function Sidebar({ user }: SidebarProps) {
 
       <nav className="flex flex-col gap-1">
         {navItems.map((item) => {
-          const isActive = currentType === item.type;
+          const isActive =
+            item.type === null
+              ? !currentType && !currentTag
+              : currentType === item.type;
+
           const Icon = item.icon;
           return (
             <Link
@@ -114,6 +126,39 @@ export default function Sidebar({ user }: SidebarProps) {
           );
         })}
       </nav>
+      {isOpen && tags.length > 0 && (
+        <div className="flex-1 overflow-y-auto pt-2 border-t border-neutral-800">
+          <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+            Tags
+          </p>
+          <div className="flex flex-col gap-1">
+            {tags.map((tag) => {
+              const isActive = currentTag === tag.name;
+              return (
+                <Link
+                  key={tag.id}
+                  href={
+                    isActive
+                      ? "/dashboard"
+                      : `/dashboard?tag=${encodeURIComponent(tag.name)}`
+                  }
+                  className={`flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-colors ${
+                    isActive
+                      ? "bg-neutral-800 text-white font-medium"
+                      : "text-neutral-400 hover:bg-neutral-800/50 hover:text-white"
+                  }`}
+                >
+                  <span className="truncate">#{tag.name}</span>
+                  <span className="text-xs text-neutral-500">
+                    {tag._count.cards}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <AccountMenu user={user} isCollapsed={!isOpen} />
     </aside>
   );

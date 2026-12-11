@@ -3,6 +3,7 @@ import Sidebar from "@/components/dashboard/Sidebar";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { prisma } from "@/lib/prisma";
 
 export default async function Dashboard({
   children,
@@ -14,10 +15,22 @@ export default async function Dashboard({
   if (!user) {
     redirect("/login");
   }
+  const tags = await prisma.tag.findMany({
+    where: { userId: user.id },
+    select: {
+      id: true,
+      name: true,
+      _count: {
+        select: { cards: true },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+
   return (
     <div className="flex h-screen overflow-hidden">
       <Suspense fallback={null}>
-        <Sidebar user={user} />
+        <Sidebar user={user} tags={tags} />
       </Suspense>
       <div className="flex flex-1 flex-col h-full overflow-hidden">
         <Suspense fallback={null}>

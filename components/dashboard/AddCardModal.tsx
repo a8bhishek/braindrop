@@ -77,6 +77,32 @@ export default function AddCardModal({ onClose, type }: AddCardModalProps) {
               </div>
             )}
 
+            {(type === "NOTE" || type === "LINK") && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-400">
+                  Tags (optional, comma-separated)
+                </label>
+                <input
+                  name="tags"
+                  type="text"
+                  placeholder="e.g. work, bug, react"
+                  className="border border-neutral-700 bg-neutral-800 rounded p-2 text-sm"
+                />
+              </div>
+            )}
+
+            {type === "NOTE" && (
+              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="autoAi"
+                  defaultChecked
+                  className="rounded border-neutral-600 bg-neutral-800"
+                />
+                Auto-summarize &amp; tag with AI
+              </label>
+            )}
+
             {state?.error && (
               <p className="text-red-400 text-xs">{state.error}</p>
             )}

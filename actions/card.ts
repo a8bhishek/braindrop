@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getHostnameFallback, ingestLinkCard } from "@/lib/ingest";
+import { enrichCardWithAi, normalizeTag, normalizeTags } from "@/lib/ai";
 
 export type CardActionState = {
   error?: string;
@@ -56,6 +57,12 @@ export async function addCardAction(
     }
   }
 
+  const rawTags = (formData.get("tags") as string | null) ?? "";
+  const manualTags = normalizeTags(rawTags.split(","));
+  const autoAi = type === "NOTE" && formData.get("autoAi") === "on";
+  const shouldRunNoteAi =
+    autoAi && `${trimmedTitle} ${content?.trim() ?? ""}`.trim().length >= 30;
+
   const initialTitle =
     trimmedTitle || (type === "LINK" ? getHostnameFallback(trimmedLink) : "");
 
@@ -67,7 +74,18 @@ export async function addCardAction(
         content: content?.trim() ? content.trim() : null,
         link: type === "LINK" ? trimmedLink : null,
         ingestStatus: type === "LINK" ? "PENDING" : "NONE",
+        aiStatus: shouldRunNoteAi ? "PENDING" : "NONE",
         userId: user.id,
+        ...(manualTags.length > 0
+          ? {
+              tags: {
+                connectOrCreate: manualTags.map((name) => ({
+                  where: { userId_name: { userId: user.id, name } },
+                  create: { name, userId: user.id },
+                })),
+              },
+            }
+          : {}),
       },
       select: { id: true },
     });
@@ -75,6 +93,10 @@ export async function addCardAction(
     if (type === "LINK") {
       after(async () => {
         await ingestLinkCard(createdCard.id, { autoTitle: !trimmedTitle });
+      });
+    } else if (shouldRunNoteAi) {
+      after(async () => {
+        await enrichCardWithAi(createdCard.id);
       });
     }
 
@@ -96,6 +118,13 @@ export async function deleteCardAction(cardId: string) {
       where: {
         userId: user.id,
         id: cardId,
+      },
+    });
+
+    await prisma.tag.deleteMany({
+      where: {
+        userId: user.id,
+        cards: { none: {} },
       },
     });
 
@@ -300,5 +329,126 @@ export async function retryIngestAction(
   } catch (error) {
     console.error("Error retrying card ingest:", error);
     return { error: "Failed to retry fetching link" };
+  }
+}
+
+export async function retryAiAction(
+  cardId: string,
+): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: { id: cardId, userId: user.id },
+      select: { id: true, type: true, ingestStatus: true },
+    });
+
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    if (existingCard.type === "LINK" && existingCard.ingestStatus !== "READY") {
+      return { error: "Fetch the link content before generating AI summary." };
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: { aiStatus: "PENDING", aiError: null },
+    });
+
+    after(async () => {
+      await enrichCardWithAi(existingCard.id);
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error retrying AI enrichment:", error);
+    return { error: "Failed to run AI enrichment" };
+  }
+}
+
+export async function addTagAction(
+  cardId: string,
+  rawName: string,
+): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const tagName = normalizeTag(rawName);
+  if (!tagName) {
+    return { error: "Tag must be 2–30 letters or numbers." };
+  }
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: { id: cardId, userId: user.id },
+      select: { id: true },
+    });
+
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: {
+        tags: {
+          connectOrCreate: {
+            where: { userId_name: { userId: user.id, name: tagName } },
+            create: { name: tagName, userId: user.id },
+          },
+        },
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error adding tag:", error);
+    return { error: "Failed to add tag" };
+  }
+}
+
+export async function removeTagAction(
+  cardId: string,
+  tagId: string,
+): Promise<{ success?: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const existingCard = await prisma.card.findFirst({
+      where: { id: cardId, userId: user.id },
+      select: { id: true },
+    });
+
+    if (!existingCard) {
+      return { error: "Card not found" };
+    }
+
+    await prisma.card.update({
+      where: { id: existingCard.id },
+      data: {
+        tags: {
+          disconnect: { id: tagId },
+        },
+      },
+    });
+
+    await prisma.tag.deleteMany({
+      where: {
+        id: tagId,
+        userId: user.id,
+        cards: { none: {} },
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Error removing tag:", error);
+    return { error: "Failed to remove tag" };
   }
 }
