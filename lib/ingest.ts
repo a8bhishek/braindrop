@@ -3,6 +3,7 @@ import net from "node:net";
 import * as cheerio from "cheerio";
 import { prisma } from "./prisma";
 import { enrichCardWithAi } from "./ai";
+import { indexCardChunks } from "./embeddings";
 
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 5;
@@ -292,6 +293,7 @@ export async function ingestLinkCard(
 
     if (hasTextForAi) {
       await enrichCardWithAi(card.id);
+      await indexCardChunks(card.id);
     }
   } catch (error) {
     const message =

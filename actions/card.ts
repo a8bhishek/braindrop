@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getHostnameFallback, ingestLinkCard } from "@/lib/ingest";
 import { enrichCardWithAi, normalizeTag, normalizeTags } from "@/lib/ai";
+import { indexCardChunks } from "@/lib/embeddings";
 
 export type CardActionState = {
   error?: string;
@@ -94,9 +95,12 @@ export async function addCardAction(
       after(async () => {
         await ingestLinkCard(createdCard.id, { autoTitle: !trimmedTitle });
       });
-    } else if (shouldRunNoteAi) {
+    } else {
       after(async () => {
-        await enrichCardWithAi(createdCard.id);
+        if (shouldRunNoteAi) {
+          await enrichCardWithAi(createdCard.id);
+        }
+        await indexCardChunks(createdCard.id);
       });
     }
 
@@ -196,6 +200,10 @@ export async function updateCardAction(
     await prisma.card.update({
       where: { id: existingCard.id },
       data: updateData,
+    });
+
+    after(async () => {
+      await indexCardChunks(existingCard.id);
     });
 
     revalidatePath("/dashboard");
@@ -359,6 +367,7 @@ export async function retryAiAction(
 
     after(async () => {
       await enrichCardWithAi(existingCard.id);
+      await indexCardChunks(existingCard.id);
     });
 
     revalidatePath("/dashboard");
@@ -450,5 +459,35 @@ export async function removeTagAction(
   } catch (error) {
     console.error("Error removing tag:", error);
     return { error: "Failed to remove tag" };
+  }
+}
+
+export async function reindexMissingCardsAction(): Promise<{
+  indexed?: number;
+  error?: string;
+}> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Unauthorized" };
+
+  try {
+    const unindexedCards = await prisma.card.findMany({
+      where: {
+        userId: user.id,
+        chunks: { none: {} },
+        OR: [{ type: "NOTE" }, { type: "LINK", ingestStatus: "READY" }],
+      },
+      select: { id: true },
+      take: 25,
+    });
+
+    for (const card of unindexedCards) {
+      await indexCardChunks(card.id);
+    }
+
+    revalidatePath("/dashboard");
+    return { indexed: unindexedCards.length };
+  } catch (error) {
+    console.error("Error reindexing cards:", error);
+    return { error: "Failed to index cards" };
   }
 }
