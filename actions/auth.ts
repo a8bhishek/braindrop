@@ -10,15 +10,31 @@ import {
 import { prisma } from "@/lib/prisma";
 import { authSchema, signupSchema } from "@/lib/validations/auth.schema";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type AuthState = {
   error?: string;
 } | null;
 
+async function getClientIp(): Promise<string> {
+  const h = await headers();
+  const forwarded = h.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return h.get("x-real-ip") ?? "unknown";
+}
+
 export async function signupAction(
   _prevState: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  const ip = await getClientIp();
+  const rate = checkRateLimit(`signup:${ip}`, 5, 60_000);
+  if (!rate.allowed) {
+    return {
+      error: `Too many signup attempts. Try again in ${rate.retryAfterSec}s.`,
+    };
+  }
   const validation = signupSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -65,6 +81,13 @@ export async function loginAction(
   _prevState: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  const ip = await getClientIp();
+  const rate = checkRateLimit(`login:${ip}`, 10, 60_000);
+  if (!rate.allowed) {
+    return {
+      error: `Too many login attempts. Try again in ${rate.retryAfterSec}s.`,
+    };
+  }
   const validation = authSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -84,9 +107,9 @@ export async function loginAction(
     });
 
     if (!user || !user.password) {
-      return { error: "Invalid email or password" };
+      await hashPassword(password);
+      return { error: "Invalid email or password." };
     }
-
     const isValid = await verifyPassword(user.password, password);
     if (!isValid) {
       return { error: "Invalid email or password." };

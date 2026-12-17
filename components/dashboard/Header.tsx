@@ -8,31 +8,30 @@ import { Search, X, Check } from "lucide-react";
 
 export default function Header() {
   const [selectedType, setSelectedType] = useState<CardType | null>(null);
-  const [copied, setCopied] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const urlQ = searchParams.get("q") ?? "";
+  const [query, setQuery] = useState(urlQ);
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
+  const [pushedQ, setPushedQ] = useState(urlQ);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentSort = searchParams.get("sort") === "asc" ? "asc" : "desc";
+
+  if (urlQ !== prevUrlQ) {
+    setPrevUrlQ(urlQ);
+    if (urlQ !== pushedQ) {
+      setPushedQ(urlQ);
+      setQuery(urlQ);
+    }
+  }
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
   }, []);
-
-  async function handleShare() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch {}
-  }
 
   function handleSortChange(sort: "desc" | "asc") {
     const params = new URLSearchParams(searchParams.toString());
@@ -42,7 +41,12 @@ export default function Header() {
       params.delete("sort");
     }
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    const targetUrl = qs ? `/dashboard?${qs}` : "/dashboard";
+    if (pathname !== "/dashboard") {
+      router.push(targetUrl);
+    } else {
+      router.replace(targetUrl);
+    }
   }
 
   function updateSearchUrl(value: string) {
@@ -55,8 +59,15 @@ export default function Header() {
       params.delete("q");
     }
 
+    setPushedQ(trimmed);
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    const targetUrl = qs ? `/dashboard?${qs}` : "/dashboard";
+
+    if (pathname !== "/dashboard") {
+      router.push(targetUrl);
+    } else {
+      router.replace(targetUrl);
+    }
   }
 
   function handleSearchChange(value: string) {
@@ -100,20 +111,6 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-5">
-        <button
-          onClick={handleShare}
-          className="flex items-center gap-1.5 text-sm cursor-pointer text-neutral-300 hover:text-white"
-        >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-green-400" />
-              <span className="text-green-400">Copied!</span>
-            </>
-          ) : (
-            "Share"
-          )}
-        </button>
-
         <Dropdown
           button={
             <button className="text-sm cursor-pointer hover:text-white">

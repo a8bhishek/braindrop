@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { getHostnameFallback, ingestLinkCard } from "@/lib/ingest";
 import { enrichCardWithAi, normalizeTag, normalizeTags } from "@/lib/ai";
 import { indexCardChunks } from "@/lib/embeddings";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type CardActionState = {
   error?: string;
@@ -166,6 +167,7 @@ export async function updateCardAction(
         id: true,
         type: true,
         shareToken: true,
+        link: true,
       },
     });
 
@@ -177,6 +179,12 @@ export async function updateCardAction(
       title: string;
       content?: string | null;
       link?: string | null;
+      ingestStatus?: "PENDING";
+      ingestError?: null;
+      extractedText?: null;
+      aiSummary?: null;
+      aiStatus?: "NONE";
+      aiError?: null;
     } = {
       title: trimmedTitle,
     };
@@ -186,6 +194,8 @@ export async function updateCardAction(
       updateData.content = trimmedContent ? trimmedContent : null;
     }
 
+    let linkChanged = false;
+
     if (existingCard.type === "LINK" && data.link !== undefined) {
       const trimmedLink = data.link?.trim() ?? "";
       if (!trimmedLink) {
@@ -194,7 +204,17 @@ export async function updateCardAction(
       if (!isValidHttpUrl(trimmedLink)) {
         return { error: "Please enter a valid http:// or https:// URL." };
       }
-      updateData.link = trimmedLink;
+      linkChanged = trimmedLink !== existingCard.link;
+
+      if (linkChanged) {
+        updateData.link = trimmedLink;
+        updateData.ingestStatus = "PENDING";
+        updateData.ingestError = null;
+        updateData.extractedText = null;
+        updateData.aiSummary = null;
+        updateData.aiStatus = "NONE";
+        updateData.aiError = null;
+      }
     }
 
     await prisma.card.update({
@@ -202,8 +222,18 @@ export async function updateCardAction(
       data: updateData,
     });
 
+    if (linkChanged) {
+      await prisma.cardChunk.deleteMany({
+        where: { cardId: existingCard.id },
+      });
+    }
+
     after(async () => {
-      await indexCardChunks(existingCard.id);
+      if (linkChanged) {
+        await ingestLinkCard(existingCard.id);
+      } else {
+        await indexCardChunks(existingCard.id);
+      }
     });
 
     revalidatePath("/dashboard");
@@ -303,6 +333,11 @@ export async function retryIngestAction(
   const user = await getCurrentUser();
   if (!user) return { error: "Unauthorized" };
 
+  const rate = checkRateLimit(`ai:${user.id}`, 15, 60_000);
+  if (!rate.allowed) {
+    return { error: `Too many requests. Please wait ${rate.retryAfterSec}s.` };
+  }
+
   try {
     const existingCard = await prisma.card.findFirst({
       where: {
@@ -345,6 +380,11 @@ export async function retryAiAction(
 ): Promise<{ success?: boolean; error?: string }> {
   const user = await getCurrentUser();
   if (!user) return { error: "Unauthorized" };
+
+  const rate = checkRateLimit(`ai:${user.id}`, 15, 60_000);
+  if (!rate.allowed) {
+    return { error: `Too many requests. Please wait ${rate.retryAfterSec}s.` };
+  }
 
   try {
     const existingCard = await prisma.card.findFirst({
@@ -469,6 +509,14 @@ export async function reindexMissingCardsAction(): Promise<{
   const user = await getCurrentUser();
   if (!user) return { error: "Unauthorized" };
 
+  const rate = checkRateLimit(`ai:${user.id}`, 15, 60_000);
+  if (!rate.allowed) {
+    return { error: `Too many requests. Please wait ${rate.retryAfterSec}s.` };
+  }
+
+  const BATCH_SIZE = 3;
+  let indexed = 0;
+
   try {
     const unindexedCards = await prisma.card.findMany({
       where: {
@@ -480,12 +528,20 @@ export async function reindexMissingCardsAction(): Promise<{
       take: 25,
     });
 
-    for (const card of unindexedCards) {
-      await indexCardChunks(card.id);
+    for (let i = 0; i < unindexedCards.length; i += BATCH_SIZE) {
+      const batch = unindexedCards.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map((card) => indexCardChunks(card.id)),
+      );
+      indexed += results.filter(Boolean).length;
+    }
+
+    if (unindexedCards.length > 0 && indexed === 0) {
+      return { error: "Failed to index cards. Please try again later." };
     }
 
     revalidatePath("/dashboard");
-    return { indexed: unindexedCards.length };
+    return { indexed };
   } catch (error) {
     console.error("Error reindexing cards:", error);
     return { error: "Failed to index cards" };

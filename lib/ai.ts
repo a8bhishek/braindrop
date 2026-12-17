@@ -153,39 +153,54 @@ export async function enrichCardWithAi(cardId: string): Promise<void> {
       type: card.type,
     });
 
-    await prisma.card.update({
-      where: { id: card.id },
-      data: {
-        aiSummary: summary,
-        aiStatus: "READY",
-        aiError: null,
-        ...(tags.length > 0
-          ? {
-              tags: {
-                connectOrCreate: tags.map((name) => ({
-                  where: {
-                    userId_name: {
-                      userId: card.userId,
-                      name,
-                    },
-                  },
-                  create: {
-                    name,
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.card.updateMany({
+        where: {
+          id: card.id,
+          aiStatus: "PENDING",
+          ...(card.type === "LINK"
+            ? { extractedText: card.extractedText }
+            : { content: card.content }),
+        },
+        data: {
+          aiSummary: summary,
+          aiStatus: "READY",
+          aiError: null,
+        },
+      });
+
+      if (updated.count === 0) {
+        return;
+      }
+      if (tags.length > 0) {
+        await tx.card.update({
+          where: { id: card.id },
+          data: {
+            tags: {
+              connectOrCreate: tags.map((name) => ({
+                where: {
+                  userId_name: {
                     userId: card.userId,
+                    name,
                   },
-                })),
-              },
-            }
-          : {}),
-      },
+                },
+                create: {
+                  name,
+                  userId: card.userId,
+                },
+              })),
+            },
+          },
+        });
+      }
     });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to generate AI summary.";
     console.error("AI enrichment failed:", error);
 
-    await prisma.card.update({
-      where: { id: card.id },
+    await prisma.card.updateMany({
+      where: { id: card.id, aiStatus: "PENDING" },
       data: {
         aiStatus: "FAILED",
         aiError: message.slice(0, 300),

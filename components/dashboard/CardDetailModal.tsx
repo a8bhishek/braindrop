@@ -221,7 +221,7 @@ export default function CardDetailModal({
                   <button
                     type="button"
                     onClick={handleRetry}
-                    disabled={isRetrying || card.ingestStatus === "PENDING"}
+                    disabled={isRetrying}
                     className="text-xs text-neutral-300 hover:text-white underline disabled:opacity-50 cursor-pointer"
                   >
                     {card.ingestStatus === "PENDING"
@@ -268,7 +268,6 @@ export default function CardDetailModal({
                   onClick={handleRetryAi}
                   disabled={
                     isRetryingAi ||
-                    card.aiStatus === "PENDING" ||
                     (card.type === "LINK" && card.ingestStatus !== "READY")
                   }
                   className="text-xs text-neutral-300 hover:text-white underline disabled:opacity-50 cursor-pointer"

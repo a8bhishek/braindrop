@@ -12,7 +12,8 @@ const MAX_EXTRACTED_CHARS = 50_000;
 
 function isPrivateIp(ip: string): boolean {
   // Handle IPv4-mapped IPv6 like "::ffff:127.0.0.1"
-  const normalized = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+  const lowerIp = ip.toLowerCase();
+  const normalized = lowerIp.startsWith("::ffff:") ? lowerIp.slice(7) : lowerIp;
 
   if (net.isIPv4(normalized)) {
     const parts = normalized.split(".").map(Number);
@@ -263,8 +264,8 @@ export async function ingestLinkCard(
     );
 
     if (!text && !extractedTitle) {
-      await prisma.card.update({
-        where: { id: card.id },
+      await prisma.card.updateMany({
+        where: { id: card.id, link: card.link, ingestStatus: "PENDING" },
         data: {
           ingestStatus: "FAILED",
           ingestError:
@@ -280,8 +281,8 @@ export async function ingestLinkCard(
 
     const hasTextForAi = Boolean((text ?? extractedTitle)?.trim());
 
-    await prisma.card.update({
-      where: { id: card.id },
+    const updated = await prisma.card.updateMany({
+      where: { id: card.id, link: card.link, ingestStatus: "PENDING" },
       data: {
         ...(shouldUpdateTitle ? { title: extractedTitle } : {}),
         extractedText: text,
@@ -291,6 +292,10 @@ export async function ingestLinkCard(
       },
     });
 
+    if (updated.count === 0) {
+      return;
+    }
+
     if (hasTextForAi) {
       await enrichCardWithAi(card.id);
       await indexCardChunks(card.id);
@@ -299,8 +304,8 @@ export async function ingestLinkCard(
     const message =
       error instanceof Error ? error.message : "Failed to fetch website.";
 
-    await prisma.card.update({
-      where: { id: card.id },
+    await prisma.card.updateMany({
+      where: { id: card.id, link: card.link, ingestStatus: "PENDING" },
       data: {
         ingestStatus: "FAILED",
         ingestError: message.slice(0, 300),

@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 export const authSchema = z.object({
-  email: z.email({ error: "Please enter a valid email address" }).trim(),
+  email: z
+    .email({ error: "Please enter a valid email address" })
+    .trim()
+    .toLowerCase(),
   password: z
     .string()
     .min(6, { error: "Password must be at least 6 characters long" })

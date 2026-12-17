@@ -116,20 +116,22 @@ async function embedDocuments(
   });
 }
 
-export async function indexCardChunks(cardId: string): Promise<void> {
+export async function indexCardChunks(cardId: string): Promise<boolean> {
   const card = await prisma.card.findUnique({
     where: { id: cardId },
     select: {
       id: true,
+      userId: true,
       type: true,
       title: true,
       content: true,
       extractedText: true,
       aiSummary: true,
+      updatedAt: true,
     },
   });
 
-  if (!card) return;
+  if (!card) return false;
 
   const bodyText = card.type === "LINK" ? card.extractedText : card.content;
   const combinedText = [card.title, card.aiSummary, bodyText]
@@ -141,29 +143,42 @@ export async function indexCardChunks(cardId: string): Promise<void> {
 
   if (chunks.length === 0) {
     await prisma.cardChunk.deleteMany({ where: { cardId: card.id } });
-    return;
+    return true;
   }
 
   try {
     const vectors = await embedDocuments(chunks, card.title);
 
-    await prisma.$transaction([
-      prisma.cardChunk.deleteMany({ where: { cardId: card.id } }),
-      ...chunks.map(
-        (chunkContent, index) => prisma.$executeRaw`
-          INSERT INTO "CardChunk" ("id", "cardId", "chunkIndex", "content", "embedding")
+    const saved = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ updatedAt: Date }[]>`
+              SELECT "updatedAt" FROM "Card" WHERE "id" = ${card.id} FOR UPDATE
+            `;
+
+      if (!locked || locked.updatedAt.getTime() !== card.updatedAt.getTime()) {
+        return false;
+      }
+
+      await tx.cardChunk.deleteMany({ where: { cardId: card.id } });
+
+      for (let index = 0; index < chunks.length; index++) {
+        await tx.$executeRaw`
+          INSERT INTO "CardChunk" ("id", "cardId", "userId", "chunkIndex", "content", "embedding")
           VALUES (
             ${crypto.randomUUID()},
             ${card.id},
+            ${card.userId},
             ${index},
-            ${chunkContent},
+            ${chunks[index]},
             ${toVectorLiteral(vectors[index])}::vector
           )
-        `,
-      ),
-    ]);
+        `;
+      }
+      return true;
+    });
+    return saved;
   } catch (error) {
     console.error("Failed to index card chunks:", error);
+    return false;
   }
 }
 
@@ -181,20 +196,30 @@ export async function semanticSearchCardIds(
     const queryVector = await embedQuery(trimmed);
     const vectorLiteral = toVectorLiteral(queryVector);
 
+    const chunkCandidateLimit = Math.max(limit * 3, 60);
+
     const rows = await prisma.$queryRaw<
       { cardId: string; similarity: number }[]
     >`
+     WITH top_chunks AS (
       SELECT
-        c."id" AS "cardId",
-        MAX(1 - (cc."embedding" <=> ${vectorLiteral}::vector))::float8 AS "similarity"
-      FROM "CardChunk" cc
-      INNER JOIN "Card" c ON c."id" = cc."cardId"
-      WHERE c."userId" = ${userId}
+      cc."cardId",
+      1 - (cc."embedding" <=> ${vectorLiteral}::vector) AS "similarity"
+       FROM "CardChunk" cc
+        WHERE cc."userId" = ${userId}
         AND cc."embedding" IS NOT NULL
-      GROUP BY c."id"
-      HAVING MAX(1 - (cc."embedding" <=> ${vectorLiteral}::vector)) >= ${MIN_SIMILARITY}
-      ORDER BY "similarity" DESC
-      LIMIT ${limit}
+        ORDER BY cc."embedding" <=> ${vectorLiteral}::vector ASC
+        LIMIT ${chunkCandidateLimit}
+     )
+
+      SELECT
+        "cardId",
+        MAX("similarity")::float8 AS "similarity"
+        FROM top_chunks
+        GROUP BY "cardId"
+        HAVING MAX("similarity") >= ${MIN_SIMILARITY}
+        ORDER BY "similarity" DESC
+        LIMIT ${limit}
     `;
 
     return rows;

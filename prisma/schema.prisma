@@ -52,6 +52,9 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Card {
@@ -73,6 +76,9 @@ model Card {
   chunks        CardChunk[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, type])
 }
 
 model Tag {
@@ -91,12 +97,13 @@ model CardChunk {
   id         String                      @id @default(uuid())
   cardId     String
   card       Card                        @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  userId     String
   chunkIndex Int
   content    String
   embedding  Unsupported("vector(768)")?
   createdAt  DateTime                    @default(now())
 
-  @@index([cardId])
+  @@unique([cardId, chunkIndex])
+  @@index([userId])
   @@index([embedding], map: "CardChunk_embedding_idx")
-
 }

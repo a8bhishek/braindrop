@@ -1,6 +1,11 @@
 "use server";
 
-import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  getCurrentUser,
+  hashPassword,
+  revokeOtherSessions,
+  verifyPassword,
+} from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { changePasswordSchema } from "@/lib/validations/auth.schema";
 import { revalidatePath } from "next/cache";
@@ -94,6 +99,8 @@ export async function changePasswordAction(
       where: { id: user.id },
       data: { password: hashedPassword },
     });
+
+    await revokeOtherSessions(user.id);
 
     return { success: true };
   } catch (error) {

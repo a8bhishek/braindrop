@@ -5,6 +5,7 @@ import { CardType } from "@/generated/prisma/enums";
 import PendingIngestPoller from "@/components/dashboard/PendingIngestPoller";
 import { semanticSearchCardIds } from "@/lib/embeddings";
 import ReindexBanner from "@/components/dashboard/ReindexBanner";
+import { redirect } from "next/navigation";
 
 function getHybridScore(
   card: {
@@ -48,7 +49,7 @@ export default async function Dashboard({
   const trimmedTag = tag?.trim().toLowerCase();
 
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user) redirect("/login");
 
   const validTypes = Object.values(CardType);
   const filterType = validTypes.includes(type as CardType)
