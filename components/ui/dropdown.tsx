@@ -15,8 +15,13 @@ export default function Dropdown({
 }: DropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <div className="relative">
-      <div onClick={() => setIsOpen((p) => !p)}>{button}</div>
+    <div className="relative flex">
+      <div
+        className="flex flex-1 items-stretch"
+        onClick={() => setIsOpen((p) => !p)}
+      >
+        {button}
+      </div>
       {isOpen && (
         <>
           <div
@@ -24,7 +29,7 @@ export default function Dropdown({
             onClick={() => setIsOpen(false)}
           />
           <div
-            className={`absolute  z-50 bg-neutral-900 border border-neutral-700 rounded-lg p-1 shadow-xl ${className}`}
+            className={`absolute z-50 bg-bd-surface border border-bd-border text-bd-text rounded-lg p-1 shadow-xl ${className}`}
             onClick={() => setIsOpen(false)}
           >
             {children}

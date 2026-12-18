@@ -20,45 +20,52 @@ export default function AccountMenu({
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="mt-auto border border-neutral-700 rounded-lg p-2">
+    <div className="border border-bd-border rounded-lg p-2 bg-bd-surface/40">
       <Dropdown
         button={
           <button
+            type="button"
             title={isCollapsed ? displayName : undefined}
-            className={`w-full flex items-center gap-2.5 cursor-pointer text-neutral-300 hover:text-white ${
+            className={`w-full flex items-center gap-2.5 cursor-pointer text-bd-text-muted hover:text-bd-text ${
               isCollapsed ? "justify-center" : ""
             }`}
           >
-            <span className="w-6 h-6 rounded-full bg-neutral-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-full bg-bd-accent text-white text-xs font-semibold flex items-center justify-center shrink-0">
               {initial}
             </span>
             {!isCollapsed && (
-              <span className="truncate text-sm">{displayName}</span>
+              <span className="truncate text-sm text-bd-text">
+                {displayName}
+              </span>
             )}
           </button>
         }
-        className="bottom-0 left-full ml-2 w-56 text-sm"
+        className={`text-sm ${
+          isCollapsed
+            ? "bottom-0 left-full ml-4 w-56"
+            : "bottom-full left-0 mb-2 w-50"
+        }`}
       >
         {user?.email && (
-          <div className="p-2 text-xs text-neutral-400 border-b border-neutral-800 truncate">
+          <div className="p-2 text-xs text-bd-text-muted border-b border-bd-border truncate">
             {user.email}
           </div>
         )}
         <Link
           href="/dashboard/profile"
-          className="block p-2 hover:bg-neutral-800 rounded cursor-pointer"
+          className="block p-2 hover:bg-bd-surface-hover rounded cursor-pointer"
         >
           Profile
         </Link>
         <Link
           href="/dashboard/settings"
-          className="block p-2 hover:bg-neutral-800 rounded cursor-pointer"
+          className="block p-2 hover:bg-bd-surface-hover rounded cursor-pointer"
         >
           Settings
         </Link>
         <div
           onClick={() => logoutAction()}
-          className="p-2 hover:bg-neutral-800 rounded cursor-pointer text-red-400"
+          className="p-2 hover:bg-bd-surface-hover rounded cursor-pointer text-red-400"
         >
           Log out
         </div>

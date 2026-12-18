@@ -1,7 +1,8 @@
 "use client";
 
-import { changePasswordAction } from "@/actions/user";
 import { useActionState, useEffect, useRef } from "react";
+import { changePasswordAction } from "@/actions/user";
+import PasswordInput from "@/components/auth/PasswordInput";
 
 export default function PasswordForm() {
   const [state, formAction, isPending] = useActionState(
@@ -21,64 +22,69 @@ export default function PasswordForm() {
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-5 rounded-2xl border border-neutral-800 bg-neutral-900 p-6"
+      className="flex flex-col gap-5 rounded-2xl border border-bd-border bg-bd-surface p-6"
     >
       <div>
-        <h2 className="text-sm font-medium text-white">Change Password</h2>
-        <p className="text-xs text-neutral-400 mt-1">
+        <h2 className="text-sm font-medium text-bd-text">Change Password</h2>
+        <p className="text-xs text-bd-text-muted mt-1">
           Verify your current password before setting a new one.
         </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="currentPassword" className="text-xs text-neutral-400">
+        <label htmlFor="currentPassword" className="text-xs text-bd-text-muted">
           Current Password
         </label>
-        <input
+        <PasswordInput
           id="currentPassword"
           name="currentPassword"
-          type="password"
-          required
-          className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
+          autoComplete="current-password"
+          minLength={1}
+          className="rounded-lg"
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="newPassword" className="text-xs text-neutral-400">
-          New Password
-        </label>
-        <input
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="newPassword" className="text-xs text-bd-text-muted">
+            New Password
+          </label>
+          <span className="text-[11px] text-bd-text-faint">
+            Min 6 characters
+          </span>
+        </div>
+        <PasswordInput
           id="newPassword"
           name="newPassword"
-          type="password"
-          required
-          className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
+          autoComplete="new-password"
+          minLength={6}
+          className="rounded-lg"
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="confirmPassword" className="text-xs text-neutral-400">
+        <label htmlFor="confirmPassword" className="text-xs text-bd-text-muted">
           Confirm New Password
         </label>
-        <input
+        <PasswordInput
           id="confirmPassword"
           name="confirmPassword"
-          type="password"
-          required
-          className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
+          autoComplete="new-password"
+          minLength={6}
+          className="rounded-lg"
         />
       </div>
 
       {state?.error && <p className="text-xs text-red-400">{state.error}</p>}
       {state?.success && (
-        <p className="text-xs text-emerald-400">Password updated!</p>
+        <p className="text-xs text-emerald-500">Password updated!</p>
       )}
 
-      <div className="flex justify-end pt-2 border-t border-neutral-800">
+      <div className="flex justify-end pt-2 border-t border-bd-border">
         <button
           type="submit"
           disabled={isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-black hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2 rounded-lg text-sm font-medium bg-bd-accent text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
         >
           {isPending ? "Updating..." : "Update password"}
         </button>

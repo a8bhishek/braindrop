@@ -1,11 +1,11 @@
-import { CardItem } from "@/components/dashboard/CardItem";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { CardType } from "@/generated/prisma/enums";
 import PendingIngestPoller from "@/components/dashboard/PendingIngestPoller";
+import DashboardWorkspace from "@/components/dashboard/DashboardWorkspace";
+import { getStatusWhere } from "@/lib/card-status";
 import { semanticSearchCardIds } from "@/lib/embeddings";
-import ReindexBanner from "@/components/dashboard/ReindexBanner";
-import { redirect } from "next/navigation";
 
 function getHybridScore(
   card: {
@@ -42,19 +42,30 @@ export default async function Dashboard({
     q?: string;
     sort?: string;
     tag?: string;
+    status?: string;
+    card?: string;
+    new?: string;
   }>;
 }) {
-  const { type, q, sort, tag } = await searchParams;
+  const {
+    type,
+    q,
+    sort,
+    tag,
+    status,
+    card: cardParam,
+    new: newParam,
+  } = await searchParams;
   const trimmedQ = q?.trim();
   const trimmedTag = tag?.trim().toLowerCase();
 
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const validTypes = Object.values(CardType);
-  const filterType = validTypes.includes(type as CardType)
-    ? (type as CardType)
-    : undefined;
+  const filterType: "NOTE" | "LINK" | undefined =
+    type === "NOTE" || type === "LINK" ? type : undefined;
+
+  const statusWhere = getStatusWhere(status);
 
   const semanticHits = trimmedQ
     ? await semanticSearchCardIds(user.id, trimmedQ)
@@ -68,27 +79,56 @@ export default async function Dashboard({
     prisma.card.findMany({
       where: {
         userId: user.id,
-        type: filterType,
+        type: filterType ?? { in: ["NOTE", "LINK"] },
         ...(trimmedTag ? { tags: { some: { name: trimmedTag } } } : {}),
-        ...(trimmedQ
-          ? {
-              OR: [
-                { title: { contains: trimmedQ, mode: "insensitive" } },
-                { content: { contains: trimmedQ, mode: "insensitive" } },
-                { link: { contains: trimmedQ, mode: "insensitive" } },
-                { extractedText: { contains: trimmedQ, mode: "insensitive" } },
-                { aiSummary: { contains: trimmedQ, mode: "insensitive" } },
+        AND: [
+          ...(statusWhere ? [statusWhere] : []),
+          ...(trimmedQ
+            ? [
                 {
-                  tags: {
-                    some: { name: { contains: trimmedQ, mode: "insensitive" } },
-                  },
+                  OR: [
+                    {
+                      title: { contains: trimmedQ, mode: "insensitive" as const },
+                    },
+                    {
+                      content: {
+                        contains: trimmedQ,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                    {
+                      link: { contains: trimmedQ, mode: "insensitive" as const },
+                    },
+                    {
+                      extractedText: {
+                        contains: trimmedQ,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                    {
+                      aiSummary: {
+                        contains: trimmedQ,
+                        mode: "insensitive" as const,
+                      },
+                    },
+                    {
+                      tags: {
+                        some: {
+                          name: {
+                            contains: trimmedQ,
+                            mode: "insensitive" as const,
+                          },
+                        },
+                      },
+                    },
+                    ...(semanticIds.length > 0
+                      ? [{ id: { in: semanticIds } }]
+                      : []),
+                  ],
                 },
-                ...(semanticIds.length > 0
-                  ? [{ id: { in: semanticIds } }]
-                  : []),
-              ],
-            }
-          : {}),
+              ]
+            : []),
+        ],
       },
       include: {
         tags: {
@@ -120,35 +160,54 @@ export default async function Dashboard({
     (card) => card.ingestStatus === "PENDING" || card.aiStatus === "PENDING",
   );
 
+  const draftType = newParam === "LINK" ? "LINK" : null;
+
+  const explicitCard = cardParam
+    ? sortedCards.find((c) => c.id === cardParam) ?? null
+    : null;
+  const showOverview = !filterType && !explicitCard && !draftType;
+  const selectedCard = showOverview
+    ? null
+    : (explicitCard ?? sortedCards[0] ?? null);
+
+  const emptyTitle = trimmedQ
+    ? `No cards match "${trimmedQ}"`
+    : trimmedTag
+      ? `No cards tagged #${trimmedTag}`
+      : status === "inbox"
+        ? "Inbox is empty"
+        : status === "drafts"
+          ? "No drafts yet"
+          : status === "shared"
+            ? "No shared cards yet"
+            : status === "failed"
+              ? "Nothing needs attention"
+              : filterType
+                ? `No ${filterType.toLowerCase()} yet`
+                : "No cards yet";
+
+  const emptySubtitle = trimmedQ
+    ? "Try a different keyword or clear the search."
+    : "Click + Note above to create your first note or link.";
+
   return (
     <>
       <PendingIngestPoller hasPending={hasPending} />
-      {unindexedCount > 0 && <ReindexBanner count={unindexedCount} />}
-
-      {sortedCards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-64 border border-dashed border-neutral-800 rounded-xl text-neutral-500">
-          <p className="text-base font-medium">
-            {trimmedQ
-              ? `No cards match "${trimmedQ}"`
-              : trimmedTag
-                ? `No cards tagged #${trimmedTag}`
-                : filterType
-                  ? `No ${filterType.toLowerCase()} yet`
-                  : "No cards yet"}
-          </p>
-          <p className="text-sm mt-1">
-            {trimmedQ
-              ? "Try a different keyword or clear the search."
-              : "Click `+ Add` in the top bar to create your first note or link."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {sortedCards.map((card) => (
-            <CardItem key={card.id} card={card} />
-          ))}
-        </div>
-      )}
+      <Suspense fallback={null}>
+        <DashboardWorkspace
+          cards={sortedCards}
+          selectedCard={selectedCard}
+          hasExplicitCard={Boolean(explicitCard)}
+          showOverview={showOverview}
+          draftType={draftType}
+          unindexedCount={unindexedCount}
+          emptyTitle={emptyTitle}
+          emptySubtitle={emptySubtitle}
+          activeStatus={statusWhere ? status : undefined}
+          activeTag={trimmedTag}
+          activeQuery={trimmedQ}
+        />
+      </Suspense>
     </>
   );
 }

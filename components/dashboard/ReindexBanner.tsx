@@ -22,19 +22,18 @@ export default function ReindexBanner({ count }: { count: number }) {
   }
 
   return (
-    <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-neutral-800 bg-neutral-900/70 px-4 py-2.5 text-xs text-neutral-300">
-      <div>
+    <div className="mx-3 mt-3 flex items-center justify-between gap-2 rounded-lg border border-bd-border bg-bd-surface px-3 py-2 text-xs text-bd-text-muted">
+      <div className="min-w-0">
         <span>
-          {count} {count === 1 ? "card is" : "cards are"} not indexed for
-          semantic search yet.
+          {count} {count === 1 ? "card" : "cards"} unindexed
         </span>
-        {error && <span className="ml-2 text-red-400">{error}</span>}
+        {error && <p className="text-red-400 mt-0.5 truncate">{error}</p>}
       </div>
       <button
         type="button"
         onClick={handleIndex}
         disabled={isIndexing}
-        className="shrink-0 rounded-lg bg-neutral-200 px-3 py-1 font-medium text-black hover:bg-neutral-300 disabled:opacity-50 cursor-pointer"
+        className="shrink-0 rounded-md bg-bd-accent px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
       >
         {isIndexing ? "Indexing..." : "Index now"}
       </button>

@@ -19,10 +19,10 @@ export default function ProfileForm({ user }: ProfileFormProps) {
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-5 rounded-2xl border border-neutral-800 bg-neutral-900 p-6"
+      className="flex flex-col gap-5 rounded-2xl border border-bd-border bg-bd-surface p-6"
     >
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className="text-xs text-neutral-400">
+        <label htmlFor="email" className="text-xs text-bd-text-muted">
           Email
         </label>
         <input
@@ -30,15 +30,15 @@ export default function ProfileForm({ user }: ProfileFormProps) {
           type="email"
           value={user.email}
           disabled
-          className="rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-500 cursor-not-allowed"
+          className="rounded-lg border border-bd-border bg-bd-editor px-3 py-2 text-sm text-bd-text-faint cursor-not-allowed"
         />
-        <p className="text-[11px] text-neutral-500">
+        <p className="text-[11px] text-bd-text-faint">
           Your login email cannot be changed here.
         </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="name" className="text-xs text-neutral-400">
+        <label htmlFor="name" className="text-xs text-bd-text-muted">
           Display Name
         </label>
         <input
@@ -48,20 +48,20 @@ export default function ProfileForm({ user }: ProfileFormProps) {
           defaultValue={user.name ?? ""}
           placeholder="Your name (shown on shared cards)"
           maxLength={50}
-          className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white outline-none focus:border-neutral-500"
+          className="rounded-lg border border-bd-border bg-bd-editor px-3 py-2 text-sm text-bd-text outline-none focus:border-bd-accent"
         />
       </div>
 
       {state?.error && <p className="text-xs text-red-400">{state.error}</p>}
       {state?.success && (
-        <p className="text-xs text-emerald-400">Profile updated!</p>
+        <p className="text-xs text-emerald-500">Profile updated!</p>
       )}
 
-      <div className="flex justify-end pt-2 border-t border-neutral-800">
+      <div className="flex justify-end pt-2 border-t border-bd-border">
         <button
           type="submit"
           disabled={isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-black hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2 rounded-lg text-sm font-medium bg-bd-accent text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
         >
           {isPending ? "Saving..." : "Save changes"}
         </button>
