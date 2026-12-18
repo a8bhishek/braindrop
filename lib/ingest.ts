@@ -130,6 +130,7 @@ async function readResponseWithLimit(
 async function safeFetchPage(initialUrl: string): Promise<{
   body: string;
   isPlainText: boolean;
+  finalUrl: string;
 }> {
   let currentUrl = initialUrl;
 
@@ -174,7 +175,7 @@ async function safeFetchPage(initialUrl: string): Promise<{
     }
 
     const body = await readResponseWithLimit(res, MAX_HTML_BYTES);
-    return { body, isPlainText };
+    return { body, isPlainText, finalUrl: currentUrl };
   }
 
   throw new Error("Too many redirects.");
@@ -188,9 +189,207 @@ function cleanWhitespace(text: string): string {
     .trim();
 }
 
+function cleanMarkdown(text: string): string {
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function resolveSafeHttpUrl(rawHref: string | undefined, baseUrl: string): string | null {
+  if (!rawHref) return null;
+  const trimmed = rawHref.trim();
+  if (!trimmed || trimmed.startsWith("#")) return null;
+  try {
+    const resolved = new URL(trimmed, baseUrl);
+    if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+      return resolved.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function wrapInlineMarker(text: string, marker: string): string {
+  if (!text.trim()) return text;
+  const leading = text.match(/^\s*/)?.[0] ?? "";
+  const trailing = text.match(/\s*$/)?.[0] ?? "";
+  const core = text.trim();
+  return `${leading}${marker}${core}${marker}${trailing}`;
+}
+
+function formatInlineCode(rawText: string): string {
+  const cleaned = rawText.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const longestRun = Math.max(
+    0,
+    ...(cleaned.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(longestRun + 1);
+  const needsPad = cleaned.startsWith("`") || cleaned.endsWith("`");
+  return needsPad ? `${fence} ${cleaned} ${fence}` : `${fence}${cleaned}${fence}`;
+}
+
+type DomNode = ReturnType<cheerio.Cheerio<never>["end"]>[number];
+
+function domChildrenToMarkdown(
+  $: cheerio.CheerioAPI,
+  nodes: DomNode[],
+  baseUrl: string,
+): string {
+  return nodes.map((node) => nodeToMarkdown($, node, baseUrl)).join("");
+}
+
+function nodeToMarkdown(
+  $: cheerio.CheerioAPI,
+  node: DomNode,
+  baseUrl: string,
+): string {
+  if (node.type === "text") {
+    return node.data.replace(/\s+/g, " ");
+  }
+
+  if (node.type !== "tag") {
+    return "";
+  }
+
+  const tag = node.tagName.toLowerCase();
+  const $el = $(node);
+
+  if (tag === "br") return "\n";
+  if (tag === "hr") return "\n\n---\n\n";
+
+  if (tag === "pre") {
+    const $code = $el.find("code").first();
+    const target = ($code.length > 0 ? $code : $el).clone();
+    target.find("br").replaceWith("\n");
+    const className = target.attr("class") ?? $el.attr("class") ?? "";
+    const langMatch = className.match(/(?:language-|lang-)([a-z0-9_+-]+)/i);
+    const lang = langMatch ? langMatch[1].toLowerCase() : "";
+    const codeText = target.text().replace(/\r\n/g, "\n").trimEnd();
+    if (!codeText.trim()) return "";
+    const longestRun = Math.max(
+      2,
+      ...(codeText.match(/`+/g) ?? []).map((run) => run.length),
+    );
+    const fence = "`".repeat(Math.max(3, longestRun + 1));
+    return `\n\n${fence}${lang}\n${codeText}\n${fence}\n\n`;
+  }
+
+  if (tag === "code" || tag === "kbd" || tag === "samp") {
+    return formatInlineCode($el.text());
+  }
+
+  if (tag === "img") {
+    return "";
+  }
+
+  if (tag === "table") {
+    const rows: string[][] = [];
+    $el.find("tr").each((_, tr) => {
+      const cells = $(tr)
+        .children("th, td")
+        .map((__, cell) =>
+          domChildrenToMarkdown($, $(cell).contents().toArray(), baseUrl)
+            .replace(/\s+/g, " ")
+            .replace(/\|/g, "\\|")
+            .trim(),
+        )
+        .get();
+      if (cells.length > 0) rows.push(cells);
+    });
+    if (rows.length === 0) return "";
+    const colCount = Math.max(...rows.map((r) => r.length));
+    const padRow = (r: string[]) =>
+      `| ${Array.from({ length: colCount }, (_, i) => r[i] ?? "").join(" | ")} |`;
+    const header = padRow(rows[0]);
+    const divider = `| ${Array.from({ length: colCount }, () => "---").join(" | ")} |`;
+    const body = rows.slice(1).map(padRow);
+    return `\n\n${[header, divider, ...body].join("\n")}\n\n`;
+  }
+
+  if (tag === "ul" || tag === "ol") {
+    const isOrdered = tag === "ol";
+    const startAttr = Number.parseInt($el.attr("start") ?? "1", 10);
+    const startNum = Number.isFinite(startAttr) && startAttr > 0 ? startAttr : 1;
+    const items: string[] = [];
+
+    $el.children("li").each((idx, li) => {
+      const rawItem = domChildrenToMarkdown($, $(li).contents().toArray(), baseUrl).trim();
+      if (!rawItem) return;
+      const prefix = isOrdered ? `${startNum + idx}. ` : "- ";
+      const indented = rawItem.replace(/\n+/g, "\n  ");
+      items.push(`${prefix}${indented}`);
+    });
+
+    return items.length > 0 ? `\n\n${items.join("\n")}\n\n` : "";
+  }
+
+  const inner = domChildrenToMarkdown($, $el.contents().toArray(), baseUrl);
+
+  if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4" || tag === "h5" || tag === "h6") {
+    const headingText = inner.replace(/\s+/g, " ").trim();
+    if (!headingText) return "";
+    const level = Number(tag.slice(1));
+    return `\n\n${"#".repeat(level)} ${headingText}\n\n`;
+  }
+
+  if (tag === "blockquote") {
+    const cleaned = cleanMarkdown(inner);
+    if (!cleaned) return "";
+    const quoted = cleaned
+      .split("\n")
+      .map((line) => (line.trim() ? `> ${line}` : ">"))
+      .join("\n");
+    return `\n\n${quoted}\n\n`;
+  }
+
+  if (tag === "p") {
+    const trimmed = inner.trim();
+    return trimmed ? `\n\n${trimmed}\n\n` : "";
+  }
+
+  if (tag === "strong" || tag === "b") {
+    return wrapInlineMarker(inner, "**");
+  }
+
+  if (tag === "em" || tag === "i") {
+    return wrapInlineMarker(inner, "*");
+  }
+
+  if (tag === "del" || tag === "s") {
+    return wrapInlineMarker(inner, "~~");
+  }
+
+  if (tag === "a") {
+    const label = inner.replace(/\s+/g, " ").trim();
+    const safeUrl = resolveSafeHttpUrl($el.attr("href"), baseUrl);
+    if (!label || !safeUrl) return inner;
+    const escapedLabel = label.replace(/\[/g, "\\[").replace(/\]/g, "\\]");
+    return `[${escapedLabel}](${safeUrl})`;
+  }
+
+  if (
+    tag === "div" ||
+    tag === "section" ||
+    tag === "article" ||
+    tag === "main" ||
+    tag === "figure" ||
+    tag === "figcaption" ||
+    tag === "header"
+  ) {
+    return inner.trim() ? `\n\n${inner.trim()}\n\n` : "";
+  }
+
+  return inner;
+}
+
 function extractReadableContent(
   rawBody: string,
   isPlainText: boolean,
+  baseUrl: string,
 ): { title: string | null; text: string | null } {
   if (isPlainText) {
     const cleaned = cleanWhitespace(rawBody).slice(0, MAX_EXTRACTED_CHARS);
@@ -209,24 +408,47 @@ function extractReadableContent(
 
   const title = cleanWhitespace(rawTitle).slice(0, 200) || null;
 
-  // 2. Strip layout/script noise before extracting body text
-  $("script, style, noscript, iframe, svg, nav, footer, aside, form").remove();
+  // 2. Strip layout/script noise before extracting readable Markdown
+  $(
+    [
+      "script",
+      "style",
+      "noscript",
+      "iframe",
+      "svg",
+      "nav",
+      "footer",
+      "aside",
+      "form",
+      "button",
+      "input",
+      "select",
+      "textarea",
+      "body > header",
+      '[role="navigation"]',
+      '[role="banner"]',
+      '[role="contentinfo"]',
+      '[aria-hidden="true"]',
+      ".sidebar",
+      ".toc",
+      ".table-of-contents",
+      ".cookie-banner",
+    ].join(", "),
+  ).remove();
 
-  // Add newlines after block tags so paragraphs don't glue together
-  $("p, h1, h2, h3, h4, li, blockquote, pre, div, br").append("\n");
+  const articleEl = $("article").first();
+  const mainEl = $("main, [role='main']").first();
+  const bodyEl = $("body").first();
 
-  const articleText = $("article").first().text();
-  const mainText = $("main").first().text();
-  const bodyText = $("body").text();
+  const rootEl =
+    articleEl.text().trim().length > 200
+      ? articleEl
+      : mainEl.text().trim().length > 200
+        ? mainEl
+        : bodyEl;
 
-  const chosen =
-    articleText.trim().length > 200
-      ? articleText
-      : mainText.trim().length > 200
-        ? mainText
-        : bodyText;
-
-  const text = cleanWhitespace(chosen).slice(0, MAX_EXTRACTED_CHARS) || null;
+  const rawMarkdown = domChildrenToMarkdown($, rootEl.contents().toArray(), baseUrl);
+  const text = cleanMarkdown(rawMarkdown).slice(0, MAX_EXTRACTED_CHARS) || null;
   return { title, text };
 }
 
@@ -257,10 +479,11 @@ export async function ingestLinkCard(
   }
 
   try {
-    const { body, isPlainText } = await safeFetchPage(card.link);
+    const { body, isPlainText, finalUrl } = await safeFetchPage(card.link);
     const { title: extractedTitle, text } = extractReadableContent(
       body,
       isPlainText,
+      finalUrl,
     );
 
     if (!text && !extractedTitle) {

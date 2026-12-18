@@ -13,6 +13,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export type CardActionState = {
   error?: string;
   success?: boolean;
+  cardId?: string;
 } | null;
 
 function isValidHttpUrl(rawUrl: string): boolean {
@@ -21,6 +22,35 @@ function isValidHttpUrl(rawUrl: string): boolean {
     return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
+  }
+}
+
+export async function createQuickNoteAction(): Promise<CardActionState> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return { error: "You must be logged in to create a card." };
+  }
+
+  try {
+    const createdCard = await prisma.card.create({
+      data: {
+        type: "NOTE",
+        title: "Untitled",
+        content: null,
+        link: null,
+        ingestStatus: "NONE",
+        aiStatus: "NONE",
+        userId: user.id,
+      },
+      select: { id: true },
+    });
+
+    revalidatePath("/dashboard", "layout");
+    return { success: true, cardId: createdCard.id };
+  } catch (error) {
+    console.error("Error creating note:", error);
+    return { error: "Failed to create note. Please try again." };
   }
 }
 
@@ -105,8 +135,8 @@ export async function addCardAction(
       });
     }
 
-    revalidatePath("/dashboard");
-    return { success: true };
+    revalidatePath("/dashboard", "layout");
+    return { success: true, cardId: createdCard.id };
   } catch (error) {
     console.error("Error creating card:", error);
     return { error: "Failed to create card. Please try again." };
@@ -133,7 +163,7 @@ export async function deleteCardAction(cardId: string) {
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { success: true };
   } catch (error) {
     console.error("Error deleting card:", error);
@@ -147,6 +177,9 @@ export async function updateCardAction(
     title: string;
     content?: string | null;
     link?: string | null;
+  },
+  options?: {
+    skipReindex?: boolean;
   },
 ): Promise<{ success?: boolean; error?: string }> {
   const user = await getCurrentUser();
@@ -231,12 +264,12 @@ export async function updateCardAction(
     after(async () => {
       if (linkChanged) {
         await ingestLinkCard(existingCard.id);
-      } else {
+      } else if (!options?.skipReindex) {
         await indexCardChunks(existingCard.id);
       }
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     if (existingCard.shareToken) {
       revalidatePath(`/share/${existingCard.shareToken}`);
     }
@@ -280,7 +313,7 @@ export async function shareCardAction(
       data: { shareToken: token },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { shareToken: token };
   } catch (error) {
     console.error("Error sharing card:", error);
@@ -315,7 +348,7 @@ export async function unshareCardAction(
       data: { shareToken: null },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
 
     if (existingCard.shareToken) {
       revalidatePath(`/share/${existingCard.shareToken}`);
@@ -367,7 +400,7 @@ export async function retryIngestAction(
       await ingestLinkCard(existingCard.id);
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { success: true };
   } catch (error) {
     console.error("Error retrying card ingest:", error);
@@ -410,7 +443,7 @@ export async function retryAiAction(
       await indexCardChunks(existingCard.id);
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { success: true };
   } catch (error) {
     console.error("Error retrying AI enrichment:", error);
@@ -452,7 +485,7 @@ export async function addTagAction(
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { success: true };
   } catch (error) {
     console.error("Error adding tag:", error);
@@ -494,7 +527,7 @@ export async function removeTagAction(
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { success: true };
   } catch (error) {
     console.error("Error removing tag:", error);
@@ -540,7 +573,7 @@ export async function reindexMissingCardsAction(): Promise<{
       return { error: "Failed to index cards. Please try again later." };
     }
 
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
     return { indexed };
   } catch (error) {
     console.error("Error reindexing cards:", error);
