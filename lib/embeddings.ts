@@ -228,3 +228,62 @@ export async function semanticSearchCardIds(
     return [];
   }
 }
+
+export type RetrievedChunk = {
+  chunkId: string;
+  cardId: string;
+  cardTitle: string;
+  cardType: "NOTE" | "LINK" | "CANVAS";
+  content: string;
+  similarity: number;
+};
+
+export async function retrieveRelevantChunks(
+  userId: string,
+  query: string,
+  limit = 6,
+  maxPerCard = 2,
+): Promise<RetrievedChunk[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const queryVector = await embedQuery(trimmed);
+  const vectorLiteral = toVectorLiteral(queryVector);
+
+  // 1. Fetch top 20 candidate chunks for THIS user only
+  const rows = await prisma.$queryRaw<RetrievedChunk[]>`
+    SELECT
+      cc."id" AS "chunkId",
+      cc."cardId" AS "cardId",
+      c."title" AS "cardTitle",
+      c."type"::text AS "cardType",
+      cc."content" AS "content",
+      (1 - (cc."embedding" <=> ${vectorLiteral}::vector))::float8 AS "similarity"
+    FROM "CardChunk" cc
+    INNER JOIN "Card" c ON c."id" = cc."cardId"
+    WHERE cc."userId" = ${userId}
+      AND cc."embedding" IS NOT NULL
+      AND (1 - (cc."embedding" <=> ${vectorLiteral}::vector)) >= ${MIN_SIMILARITY}
+    ORDER BY cc."embedding" <=> ${vectorLiteral}::vector ASC
+    LIMIT 20
+  `;
+
+  // 2. Keep at most `maxPerCard` chunks per card, up to `limit` total
+  const results: RetrievedChunk[] = [];
+  const countsByCard = new Map<string, number>();
+
+  for (const row of rows) {
+    const count = countsByCard.get(row.cardId) ?? 0;
+    if (count >= maxPerCard) {
+      continue;
+    }
+    results.push(row);
+    countsByCard.set(row.cardId, count + 1);
+
+    if (results.length >= limit) {
+      break;
+    }
+  }
+
+  return results;
+}

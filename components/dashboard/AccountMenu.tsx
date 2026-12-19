@@ -43,7 +43,7 @@ export default function AccountMenu({
         className={`text-sm ${
           isCollapsed
             ? "bottom-0 left-full ml-4 w-56"
-            : "bottom-full left-0 mb-2 w-50"
+            : "bottom-full left-0 mb-4 w-50"
         }`}
       >
         {user?.email && (

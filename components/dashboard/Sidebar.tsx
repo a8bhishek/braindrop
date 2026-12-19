@@ -16,6 +16,7 @@ import {
   PanelLeftOpen,
   X,
 } from "lucide-react";
+import AskBrainButton from "./AskBrainButton";
 
 const INITIAL_TAG_LIMIT = 6;
 
@@ -157,6 +158,8 @@ export default function Sidebar({ user, tags, stats }: SidebarProps) {
           isOpen ? "[scrollbar-gutter:stable]" : ""
         }`}
       >
+        <AskBrainButton variant="sidebar" collapsed={!isOpen} />
+
         <div>
           {isOpen && (
             <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-bd-text-faint">

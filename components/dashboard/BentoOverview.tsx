@@ -13,20 +13,15 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import {
-  CARD_DATE_FORMATTER,
-  getDomainLabel,
-} from "./card-utils";
+import { CARD_DATE_FORMATTER, getDomainLabel } from "./card-utils";
 import CardStatusDots from "./CardStatusDots";
-import {
-  DashboardSearchInput,
-  SortDropdown,
-} from "./DashboardSearchControls";
+import { DashboardSearchInput, SortDropdown } from "./DashboardSearchControls";
 import MarkdownPreview from "./MarkdownPreview";
 import { buildDashboardHref } from "./navigation";
 import NewCardSplitButton from "./NewCardSplitButton";
 import ReindexBanner from "./ReindexBanner";
 import type { CardData } from "./types";
+import AskBrainButton from "./AskBrainButton";
 
 function getPreviewMarkdown(raw: string, maxChars = 900): string {
   const trimmed = raw.trim();
@@ -142,6 +137,7 @@ export default function BentoOverview({
             placeholder="Search cards & meaning..."
             className="flex-1 sm:w-64"
           />
+          <AskBrainButton />
           <SortDropdown />
           <NewCardSplitButton onError={setCreateError} />
         </div>
@@ -222,8 +218,7 @@ export default function BentoOverview({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 auto-rows-fr">
               {cards.map((card, index) => {
-                const isFeatured =
-                  index % 5 === 0 && index + 1 < cards.length;
+                const isFeatured = index % 5 === 0 && index + 1 < cards.length;
                 const domain =
                   card.type === "LINK" ? getDomainLabel(card.link) : null;
                 const maxTags = isFeatured ? 4 : 2;
