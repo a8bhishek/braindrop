@@ -7,6 +7,8 @@ import DashboardWorkspace from "@/components/dashboard/DashboardWorkspace";
 import { getStatusWhere } from "@/lib/card-status";
 import { semanticSearchCardIds } from "@/lib/embeddings";
 
+export const maxDuration = 60;
+
 function getHybridScore(
   card: {
     id: string;

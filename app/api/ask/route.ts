@@ -5,6 +5,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { retrieveRelevantChunks } from "@/lib/embeddings";
 import { streamRagAnswer } from "@/lib/ai";
 
+export const maxDuration = 60;
+
 const askSchema = z.object({
   question: z
     .string()
