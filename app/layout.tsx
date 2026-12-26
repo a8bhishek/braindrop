@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import { ThemeProvider, type Theme } from "@/components/ThemeProvider";
+import VercelAnalytics from "@/components/VercelAnalytics";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider initialTheme={initialTheme}>{children}</ThemeProvider>
+        <VercelAnalytics />
       </body>
     </html>
   );
